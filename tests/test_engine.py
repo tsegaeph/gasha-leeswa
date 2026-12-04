@@ -56,10 +56,10 @@ def test_gbv_type_detected(text, gbv_type, lang):
     assert r["lang"] == lang
 
 
-def test_blackmail_without_money_uses_share_threat():
+def test_blackmail_without_money_needs_only_a_condition():
     r = classify("If you don't answer I will share your video with everyone")
     assert r["gbv_types"] == ["blackmail"]
-    assert "share_threat" in r["reasons"]
+    assert "exposure_plus_condition" in r["reasons"]
 
 
 def test_doxxing_with_ethiopic_digits():
@@ -185,8 +185,16 @@ INSULT_PAIRS = [
 ]
 
 
+@pytest.fixture
+def rules_only(monkeypatch):
+    """Stub out both models so only the rules decide."""
+    from engine import model
+    monkeypatch.setattr(model, "score", lambda _text: None)
+    monkeypatch.setattr(model, "type_proba", lambda _text: None)
+
+
 @pytest.mark.parametrize("geez,latin", INSULT_PAIRS)
-def test_same_insult_geez_and_latin(geez, latin):
+def test_same_insult_geez_and_latin(geez, latin, rules_only):
     a, b = classify(f"አንቺ {geez}"), classify(f"anchi {latin}")
     assert a["is_abusive"] is True
     for k in ("is_abusive", "gbv_types", "severity", "reasons"):

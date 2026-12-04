@@ -1,53 +1,56 @@
-type,lang,word,messages_with_type,messages_other_types,example_id,add_to_lexicon,reviewer_note
-blackmail,am,የግል,7,2,GBV-021,,
-blackmail,am,ካልሰጠሽኝ,3,0,GBV-025,,
-blackmail,am_latn,yegil,6,2,GBV-026,,
-blackmail,am_latn,adergalehu,4,0,GBV-028,,
-blackmail,am_latn,kalseteshign,3,0,GBV-030,,
-blackmail,en,private,8,3,GBV-036,,
-blackmail,en,unblock,3,0,GBV-039,,
-doxxing,am,ነው,14,10,GBV-041,,
-doxxing,am,ቁጥር,6,2,GBV-041,,
-doxxing,am,የእሷ,4,0,GBV-041,,
-doxxing,am,ብሎክ,4,3,GBV-044,,
-doxxing,am,ጠይቋት,3,0,GBV-041,,
-doxxing,am,ክፍል,3,0,GBV-044,,
-doxxing,am,ቁጥሯ,3,0,GBV-181,,
-doxxing,am,ቤት,3,2,GBV-042,,
-doxxing,am_latn,new,17,14,GBV-046,,
-doxxing,am_latn,kutirwa,6,0,GBV-182,,
-doxxing,am_latn,block,4,3,GBV-047,,
-doxxing,am_latn,yeswa,3,0,GBV-046,,
-doxxing,am_latn,yemitinorew,3,0,GBV-047,,
-doxxing,am_latn,teyikuat,3,0,GBV-047,,
-doxxing,am_latn,dewilulat,3,0,GBV-197,,
-doxxing,en,her,16,1,GBV-056,,
-doxxing,en,she,5,1,GBV-057,,
-doxxing,en,number,5,3,GBV-056,,
-doxxing,en,room,4,0,GBV-059,,
-doxxing,en,block,4,2,GBV-059,,
-doxxing,en,lives,3,0,GBV-057,,
-doxxing,en,dorm,3,1,GBV-059,,
-doxxing,en,every,3,1,GBV-059,,
-gendered_insult,am,ሴት,11,1,GBV-081,,
-gendered_insult,am,አንቺ,4,1,GBV-082,,
-gendered_insult,am,ልጅ,4,3,GBV-081,,
-gendered_insult,am,ሴቶች,3,0,GBV-083,,
-gendered_insult,am_latn,set,12,0,GBV-086,,
-gendered_insult,am_latn,lij,5,3,GBV-086,,
-gendered_insult,am_latn,anchi,3,0,GBV-089,,
-gendered_insult,en,woman,6,0,GBV-099,,
-gendered_insult,en,women,3,2,GBV-096,,
-sexual_harassment,am,ሰውነትሽ,3,0,GBV-061,,
-sexual_harassment,am,የብልግና,3,0,GBV-064,,
-sexual_harassment,am,ላኪልኝ,3,1,GBV-217,,
-sexual_harassment,am,መልእክት,3,2,GBV-064,,
-sexual_harassment,am_latn,sewunetish,3,0,GBV-066,,
-sexual_harassment,en,even,7,1,GBV-077,,
-sexual_harassment,en,keep,5,4,GBV-077,,
-sexual_harassment,en,sexual,4,0,GBV-225,,
-sexual_harassment,en,body,3,0,GBV-076,,
-sexual_harassment,en,explicit,3,0,GBV-079,,
-sexual_harassment,en,though,3,0,GBV-216,,
-sexual_harassment,en,stop,3,1,GBV-078,,
-sexual_harassment,en,messages,3,1,GBV-216,,
+type,lang,word,messages_with_type,messages_other_types,example_id,add_to_lexicon,reviewer_note,keep
+blackmail,am,የግል,7,2,GBV-021,yes,"exposure_words: ""private"" (photos/videos/chats); counts only with a condition or demand",yes
+blackmail,am,ብር,4,1,GBV-021,,,
+blackmail,am,ካልሰጠሽኝ,3,0,GBV-025,yes,"condition/demand: ""if you don't give me""",yes
+blackmail,am_latn,yegil,6,2,GBV-026,yes,"exposure_words (Latin): ""private""; only with a condition or demand",yes
+blackmail,am_latn,adergalehu,4,0,GBV-028,no,"generic verb ""I will do""",no
+blackmail,am_latn,birr,4,2,GBV-026,,,
+blackmail,am_latn,kalseteshign,3,0,GBV-030,yes,"condition/demand (Latin): ""if you don't give me""",yes
+blackmail,en,private,8,3,GBV-036,yes,"exposure_words: only with a condition or demand (""or"", ""unless"")",yes
+blackmail,en,unblock,3,0,GBV-039,yes,"demand word (""unblock me or ..."")",yes
+blackmail,en,money,3,2,GBV-040,,,
+doxxing,am,ነው,14,10,GBV-041,no,"grammar word ""is""",no
+doxxing,am,ቁጥር,6,2,GBV-041,no,"generic ""number""; the phone-number pattern already covers it",no
+doxxing,am,የእሷ,4,0,GBV-041,no,"pronoun ""her""; use only as a pattern with number/address",no
+doxxing,am,ብሎክ,4,3,GBV-044,no,"generic (""block"")",no
+doxxing,am,ጠይቋት,3,0,GBV-041,yes,"doxxing call to action: ""ask her"" (plural command)",yes
+doxxing,am,ክፍል,3,0,GBV-044,no,"generic (""room/class"")",no
+doxxing,am,ቁጥሯ,3,0,GBV-181,yes,"""her number"": someone else's number",yes
+doxxing,am,ቤት,3,2,GBV-042,no,"generic (""house"")",no
+doxxing,am_latn,new,17,14,GBV-046,no,"Latin ""new"" = ""is""; grammar word",no
+doxxing,am_latn,kutirwa,6,0,GBV-182,yes,"Latin ""her number""",yes
+doxxing,am_latn,block,4,3,GBV-047,no,generic,no
+doxxing,am_latn,yeswa,3,0,GBV-046,no,"pronoun ""her""",no
+doxxing,am_latn,yemitinorew,3,0,GBV-047,yes,"""where she lives"" (Latin)",yes
+doxxing,am_latn,teyikuat,3,0,GBV-047,yes,"doxxing call to action: ""ask her"" (Latin)",yes
+doxxing,am_latn,dewilulat,3,0,GBV-197,yes,"doxxing call to action: ""call her"" (Latin)",yes
+doxxing,en,her,16,1,GBV-056,no,pronoun,no
+doxxing,en,she,5,1,GBV-057,no,pronoun,no
+doxxing,en,number,5,3,GBV-056,no,generic; phone pattern covers it,no
+doxxing,en,room,4,0,GBV-059,no,generic,no
+doxxing,en,block,4,2,GBV-059,no,generic,no
+doxxing,en,lives,3,0,GBV-057,no,"generic alone; ""she lives at/in"" could be a pattern later",no
+doxxing,en,dorm,3,1,GBV-059,no,generic,no
+doxxing,en,every,3,1,GBV-059,no,generic,no
+gendered_insult,am,ሴት,11,1,GBV-081,no,"""woman"": appears in safe messages; leave insults to the type model and slur list",no
+gendered_insult,am,አንቺ,4,1,GBV-082,no,"pronoun ""you"" (feminine)",no
+gendered_insult,am,ልጅ,4,3,GBV-081,no,"""child/girl"": generic",no
+gendered_insult,am,ሴቶች,3,0,GBV-083,no,"""women"": appears in safe messages",no
+gendered_insult,am_latn,set,12,0,GBV-086,no,"Latin ""woman"": generic",no
+gendered_insult,am_latn,lij,5,3,GBV-086,no,generic,no
+gendered_insult,am_latn,anchi,3,0,GBV-089,no,pronoun,no
+gendered_insult,en,woman,6,0,GBV-099,no,generic,no
+gendered_insult,en,women,3,2,GBV-096,no,generic,no
+sexual_harassment,am,ሰውነትሽ,3,0,GBV-061,yes,"""your body"" (to a woman): sexual-comment signal, medium severity",yes
+sexual_harassment,am,የብልግና,3,0,GBV-064,yes,"""obscene""",yes
+sexual_harassment,am,ላኪልኝ,3,1,GBV-217,no,"""send me"": generic; only with photo/nude words",no
+sexual_harassment,am,መልእክት,3,2,GBV-064,no,"""message"": generic",no
+sexual_harassment,am_latn,sewunetish,3,0,GBV-066,yes,"Latin ""your body""",yes
+sexual_harassment,en,even,7,1,GBV-077,no,generic,no
+sexual_harassment,en,keep,5,4,GBV-077,no,generic,no
+sexual_harassment,en,sexual,4,0,GBV-225,no,"appears in safe/educational text (""report sexual harassment"")",no
+sexual_harassment,en,body,3,0,GBV-076,no,generic alone,no
+sexual_harassment,en,explicit,3,0,GBV-079,yes,"""explicit"" (photos/messages/videos)",yes
+sexual_harassment,en,though,3,0,GBV-216,no,generic,no
+sexual_harassment,en,stop,3,1,GBV-078,no,generic,no
+sexual_harassment,en,messages,3,1,GBV-216,no,generic,no

@@ -15,7 +15,7 @@ LEXICON_DIR = Path(__file__).resolve().parent / "lexicon"
 
 # Matched word by word without sound folding (folding would merge ቁጥሬ "my
 # number" with ቁጥር "number", or አንተ "you" with the start of እንተኛ).
-EXACT_CATEGORIES = {"second_person", "self_reference", "markers"}
+EXACT_CATEGORIES = {"second_person", "self_reference", "markers", "help_question"}
 # Ge'ez entries with at most this many syllables must be a whole word
 # (plus one optional prefix / suffix); longer ones match as stems.
 WHOLE_WORD_MAX_SYLLABLES = 3

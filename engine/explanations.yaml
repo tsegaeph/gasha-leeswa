@@ -7,15 +7,27 @@ phone_number:
 own_number:
   am: አንድ ሰው የራሱን ስልክ ቁጥር ማጋራቱ እንደ ጥቃት አይቆጠርም።
   en: Someone is sharing their own phone number, which is not treated as abuse.
-money_plus_exposure:
-  am: ገንዘብ እየጠየቀ የግል ነገር እንደሚያሰራጭ ያስፈራራል።
-  en: It asks for money while threatening to share something private.
-share_threat:
-  am: የግል ፎቶ፣ ቪዲዮ ወይም መረጃ ለማሰራጨት ያስፈራራል።
-  en: It threatens to post or share private photos, videos or information.
+exposure_plus_condition:
+  am: ካልታዘዝሽ የግል ፎቶ፣ ቪዲዮ ወይም መረጃ እንደሚያጋልጥ በቅድመ ሁኔታ ያስፈራራል።
+  en: It threatens to expose private photos, videos or information unless a condition is met.
+exposure_plus_demand:
+  am: የግል ፎቶ፣ ቪዲዮ ወይም መረጃ በማጋለጥ እያስፈራራ ጥያቄ ያቀርባል።
+  en: It makes a demand while threatening to expose private photos, videos or information.
+hotline_number:
+  am: መልዕክቱ የእርዳታ መስመር ቁጥር ብቻ ይዟል፤ ይህ ጥቃት አይደለም።
+  en: The only number in the message is a support hotline, which is not treated as abuse.
+quoted_for_help:
+  am: የደረሰን መልዕክት ጠቅሶ እርዳታ እየጠየቀ ነው እንጂ ራሱ ጥቃት አይደለም።
+  en: It quotes a message that was received and asks for help; it is not abuse itself.
 threat_words:
   am: የጥቃት ማስፈራሪያ ቃላት ይዟል።
   en: It contains words that threaten violence.
+threat_verb:
+  am: "\"እ...ሻለሁ\" በሚል ግስ ሴትን ለመጉዳት ያስፈራራል።"
+  en: It uses an Amharic verb that threatens to harm a woman ("I will ... you").
+threat_phrase:
+  am: ለመጉዳት የሚያስፈራራ ሐረግ ይዟል።
+  en: It contains a phrase that threatens to harm someone.
 threat_emoji:
   am: የጦር መሳሪያ ወይም የሞት ምልክት (emoji) እንደ ማስፈራሪያ ይጠቀማል።
   en: It uses weapon or death emoji as a threat.
@@ -28,12 +40,18 @@ gendered_insult_words:
 insult_words:
   am: የስድብ ቃላት ይዟል።
   en: It contains insulting words.
+doxxing_words:
+  am: የአንድን ሴት አድራሻ ወይም መለያ አጋልጦ ሌሎች እንዲያገኟት ይጋብዛል።
+  en: It shares where to find a woman (address or account) and invites others to reach her.
 reporting_context:
   am: ይህ ስለ ጥቃት የሚዘግብ ዜና ወይም ሪፖርት ይመስላል እንጂ በአንድ ሰው ላይ ያነጣጠረ አይደለም።
   en: It looks like news or a report about abuse, not abuse aimed at someone.
 model_score:
   am: የሰለጠነው ሞዴል መልዕክቱ የስድብ ወይም የጥላቻ ይዘት እንዳለው ይገምታል፤ የጥቃቱ አይነት ግን አልተለየም።
   en: The trained model rates this message as likely abusive, but no specific type of abuse was identified.
+type_model:
+  am: የጥቃት አይነቶችን ለመለየት የሰለጠነው ሞዴል የዚህን መልዕክት የጥቃት አይነት ለይቷል።
+  en: The model trained on examples of each abuse type recognised the type of abuse in this message.
 no_signal:
   am: የጥቃት ምልክት አልተገኘም።
   en: No signs of abuse were found.

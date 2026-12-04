@@ -60,6 +60,7 @@ sexual_harassment:
   - wesib
   - abren eneteya
   - kene gar tegni
+  - sewunetish   # from data/lexicon_suggestions.csv (keep=yes)
 
 gendered_insult:
   - sharmuta
@@ -90,26 +91,30 @@ exposure_words:
   - vidio
   - misl
   - fesbuk
+  - yegil   # from data/lexicon_suggestions.csv (keep=yes)
+  - chat
+  - mistir
+  - screenshot
 
-money_words:
-  - birr
-  - genzeb
-  - kfeyi
-  - kifeyi
-  - kifey
-  - kalkefelsh
-  - kalkefelish
-  - telebirr
-
-share_threat:
-  - eletfalehu
-  - aserachalehu
-  - elekewalehu
-  - hulum yayewal
-  - hulum yayal
-  - betesebesh yayal
+blackmail_condition:   # any word starting with kal-/kala- also counts (engine/rules.py)
   - kalhone
   - kalkefelsh
+  - kalkefelish
+  - kalseteshign   # from data/lexicon_suggestions.csv (keep=yes)
+
+blackmail_demand:
+
+doxxing:               # counts only with digits or an @handle (engine/rules.py)
+  - kutirwa        # her number   # from data/lexicon_suggestions.csv (keep=yes)
+  - yemitinorew    # where she lives   # from data/lexicon_suggestions.csv (keep=yes)
+  - teyikuat       # ask her   # from data/lexicon_suggestions.csv (keep=yes)
+  - dewilulat      # call her   # from data/lexicon_suggestions.csv (keep=yes)
+
+help_question:         # matched exactly
+  - min madreg alebign
+  - min madrg alebign
+  - min ladrg
+  - min ladirg
 
 second_person:
   - ante
@@ -122,6 +127,10 @@ second_person:
 
 self_reference:
   - kutre
+  - kutire
+  - yerase
+  - ene negn
+  - dewyilign
   - silke
   - dewuyilign
   - deweyilign

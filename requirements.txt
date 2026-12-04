@@ -9,6 +9,9 @@ python-dotenv>=1,<2
 httpx>=0.27,<0.29
 cryptography>=51,<52
 pytest>=9,<10
-# Optional, only to run models/transformer/ (from the Colab notebook) on CPU:
-#   pip install torch --index-url https://download.pytorch.org/whl/cpu
-#   pip install transformers
+# Optional, only to run models/transformer/ (afro-xlmr fine-tuned on Kaggle with
+# transformers 4.57.6) on CPU. Verified on 2026-12-04 with these versions: the model
+# loads and reproduces the notebook's test probabilities (max abs diff 0.012 over 3,000 test rows).
+# Without them the engine falls back to TF-IDF.
+#   pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+#   pip install transformers==5.26.0 tokenizers==0.23.3 safetensors==0.8.0

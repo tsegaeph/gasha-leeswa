@@ -1,4 +1,16 @@
-"""Rule detectors: phone numbers, blackmail, threats, word lists. Each returns a reason id."""
+"""Rule detectors: phone numbers, blackmail, threats, word lists. Each returns a reason id.
+
+Grammar-aware parts (Amharic):
+- threat: a 1st-person future verb with a 2nd-person feminine object
+  (እ-<stem>-ሻለሁ, -ሽዋለሁ, we: -ሻለን; Latin -shalehu, -shwalehu, -shalen)
+  whose stem is in the `harm_verbs` list: እመታሻለሁ "I will hit you (f)".
+- blackmail: an exposure word plus a condition (ካል-/ካላ- "if you don't",
+  Latin kal-/kala-, English "or", "unless", "if you don't") or a demand.
+  Money and photos with no condition is NOT blackmail.
+
+Safe exemptions (INFO_REASONS) explain why a message is NOT flagged; when one
+applies and no abuse rule fires, classify() lets no model override it.
+"""
 
 from __future__ import annotations
 
@@ -6,26 +18,75 @@ import re
 from dataclasses import dataclass, field
 
 from engine.labels import order_types
-from engine.normalize import THREAT_TOKEN, Prepared
-from engine.wordlists import TextView
+from engine.normalize import THREAT_TOKEN, Prepared, prepare
+from engine.translit import fold_word, latin_to_geez, merge_lookalikes
+from engine.wordlists import TextView, load
 
 # reason id -> GBV type (None: abusive but not a GBV type)
 ABUSE_REASONS: dict[str, str | None] = {
     "threat_words": "threat",
+    "threat_verb": "threat",
+    "threat_phrase": "threat",
     "threat_emoji": "threat",
-    "money_plus_exposure": "blackmail",
-    "share_threat": "blackmail",
+    "exposure_plus_condition": "blackmail",
+    "exposure_plus_demand": "blackmail",
     "phone_number": "doxxing",
+    "doxxing_words": "doxxing",
     "sexual_words": "sexual_harassment",
     "gendered_insult_words": "gendered_insult",
     "insult_words": None,
 }
-# Informational reasons: explain why something was NOT flagged.
-INFO_REASONS = ("own_number", "reporting_context")
+# Informational reasons: explain why something was NOT flagged (safe exemptions).
+INFO_REASONS = ("own_number", "hotline_number", "reporting_context", "quoted_for_help")
 
 # Ethiopian mobile numbers: 09/07 + 8 digits, or +251/251 + 9/7 + 8 digits,
-# with optional spaces, dots, dashes or brackets.
-PHONE_RE = re.compile(r"(?<![\d+])(?:\(?\+?\(?251\)?[\s.\-]*|0)[79](?:[\s.\-]*\d){8}(?!\d)")
+# with optional spaces, dots, dashes or brackets between any digits.
+PHONE_RE = re.compile(
+    r"(?<![\d+])(?:\(?\+?\(?2[\s.\-]*5[\s.\-]*1\)?[\s.\-]*|0[\s.\-]*)[79](?:[\s.\-]*\d){8}(?!\d)")
+# Support hotlines (EWLA 7711, Setaweet 6388): sharing them is never doxxing.
+HOTLINES = frozenset({"7711", "6388"})
+_DIGITS = re.compile(r"\d+")
+_HANDLE = re.compile(r"(?<![\w.])@[a-z0-9_]{3,}", re.IGNORECASE)
+
+# Digits written as words (am, am_latn, en). A run of 9+ of them is read as a number.
+NUMBER_WORDS = {
+    **dict.fromkeys(("ዜሮ", "zero"), "0"),
+    **dict.fromkeys(("አንድ", "and", "one"), "1"),
+    **dict.fromkeys(("ሁለት", "hulet", "two"), "2"),
+    **dict.fromkeys(("ሶስት", "sost", "sosit", "three"), "3"),
+    **dict.fromkeys(("አራት", "arat", "four"), "4"),
+    **dict.fromkeys(("አምስት", "amist", "amst", "five"), "5"),
+    **dict.fromkeys(("ስድስት", "sidist", "sidst", "six"), "6"),
+    **dict.fromkeys(("ሰባት", "sebat", "seven"), "7"),
+    **dict.fromkeys(("ስምንት", "simint", "smint", "eight"), "8"),
+    **dict.fromkeys(("ዘጠኝ", "zetegn", "zeteny", "nine"), "9"),
+}
+MIN_SPOKEN_DIGITS = 9
+_NUMBER_TOKEN = re.compile(r"[ሀ-ፚ]+|[a-z]+|\d+")
+
+# Amharic future verb + 2nd-person feminine object, as sound keys.
+_FEM_OBJECT_SUFFIXES = tuple(fold_word(s) for s in ("ሽዋለሁ", "ሻለሁ", "ሽዋለን", "ሻለን"))
+_FIRST_PERSON_PREFIXES = ("", *(fold_word(p) for p in ("እን", "እ", "ን")))
+_APPLICATIVE = fold_word("ብ")  # አሳርፍ-ብ-ሻለሁ
+_LATIN_FEM_OBJECT = re.compile(r"sh(?:w)?ale(?:hu|n)$")
+
+# Conditional prefix ካል-/ካላ- ("if you don't ..."); Latin kal-/kala-.
+_GEEZ_CONDITIONS = ("ካል", "ካላ")
+_LATIN_CONDITION = re.compile(r"^kal[a-z]{3,}$")
+_LATIN_CONDITION_EXCEPTIONS = frozenset({"kalkidan", "kalab", "kaleb"})  # names
+
+# English threats: "I will hurt/hit/kill/find you", "watch your back".
+EN_THREAT_RE = re.compile(
+    r"\b(?:i|we)\s*(?:will|'ll|ll|shall|am going to|'m going to|m going to|am gonna|'m gonna"
+    r"|m gonna|gonna|are going to|'re going to|are gonna|'re gonna)\s+"
+    r"(?:(?!not\b|never\b)[a-z]+\s+)?"
+    r"(?:(?:hurt|hit|kill|find|beat|stab|burn|punish|destroy|rape|slap|attack)\s+(?:you|u|ya)\b"
+    r"(?!\s+(?:up|a|an|some|the)\b)"
+    r"|(?:break|burn|stab|slit|smash)\s+(?:your|ur)\b)"
+    r"|\bwatch\s+(?:your|ur|yo)\s+back\b")
+
+# Quoted text (a forwarded message) and a help question outside the quotes.
+QUOTE_RE = re.compile(r"[\"“”«»„]([^\"“”«»„]{3,})[\"“”«»„]")
 
 
 @dataclass
@@ -37,27 +98,102 @@ class Detection:
     def is_abusive(self) -> bool:
         return any(r in ABUSE_REASONS for r in self.reasons)
 
+    @property
+    def exempt(self) -> bool:
+        """A safe exemption applies: no model may flag this message."""
+        return not self.is_abusive and any(r in INFO_REASONS for r in self.reasons)
+
+
+# --- phone numbers ------------------------------------------------------------
+
+def spoken_numbers(raw: str) -> list[str]:
+    """Digit strings spelled out in words ("ዜሮ ዘጠኝ አንድ ...", "zero nine one ...")."""
+    out, run, has_word = [], [], False
+    for tok in [*_NUMBER_TOKEN.findall(merge_lookalikes(raw).lower()), ""]:
+        if tok.isdigit():
+            run.append(tok)
+        elif tok in NUMBER_WORDS:
+            run.append(NUMBER_WORDS[tok])
+            has_word = True
+        else:
+            # plain digit runs are left to PHONE_RE on the raw text
+            if has_word and sum(len(d) for d in run) >= MIN_SPOKEN_DIGITS:
+                out.append("".join(run))
+            run, has_word = [], False
+    return out
+
 
 def find_phone_numbers(raw: str) -> list[str]:
-    """Ethiopian phone numbers in `raw` (Ethiopic digits already converted)."""
-    return [re.sub(r"\D", "", m.group()) for m in PHONE_RE.finditer(raw)]
+    """Ethiopian phone numbers in `raw` (Ethiopic digits already converted),
+    including numbers with spaced/dotted digits or digits written as words."""
+    text = " ; ".join([raw, *spoken_numbers(raw)])
+    return [re.sub(r"\D", "", m.group()) for m in PHONE_RE.finditer(text)]
 
+
+def only_hotlines(raw: str) -> bool:
+    """True when every number in the text is a support hotline (7711, 6388)."""
+    numbers = _DIGITS.findall(raw)
+    return bool(numbers) and all(n in HOTLINES for n in numbers)
+
+
+def _has_locator(raw: str) -> bool:
+    """Digits (other than hotlines) or an @handle: details that can locate someone."""
+    return bool(_HANDLE.search(raw)) or any(n not in HOTLINES for n in _DIGITS.findall(raw))
+
+
+# --- content rules ------------------------------------------------------------
 
 def threat(view: TextView) -> str | None:
     return "threat_words" if view.has("threat") else None
+
+
+def _is_harm_verb(key: str, harm_keys: set[str]) -> bool:
+    for suffix in _FEM_OBJECT_SUFFIXES:
+        if not key.endswith(suffix) or len(key) == len(suffix):
+            continue
+        body = key[: -len(suffix)]
+        bodies = {body, body.removesuffix(_APPLICATIVE)}
+        for b in bodies:
+            for prefix in _FIRST_PERSON_PREFIXES:
+                if b.startswith(prefix) and b[len(prefix):] in harm_keys:
+                    return True
+    return False
+
+
+def threat_verb(view: TextView) -> str | None:
+    """Amharic "I/we will <harm verb> you (f)", Ge'ez or Latin."""
+    harm_keys = {e.key for e in load().am.get("harm_verbs", [])}
+    keys = list(view.key_tokens)
+    keys += [fold_word(latin_to_geez(t)) for t in view.latin_tokens if _LATIN_FEM_OBJECT.search(t)]
+    return "threat_verb" if any(_is_harm_verb(k, harm_keys) for k in keys) else None
+
+
+def threat_phrase(view: TextView) -> str | None:
+    return "threat_phrase" if EN_THREAT_RE.search(view.clean) else None
 
 
 def threat_emoji(view: TextView) -> str | None:
     return "threat_emoji" if THREAT_TOKEN in view.clean else None
 
 
+def has_condition(view: TextView) -> bool:
+    """A condition: ካል-/ካላ- or kal-/kala- prefix, or a listed condition phrase."""
+    if any(t.startswith(_GEEZ_CONDITIONS) and len(t) >= 3 for t in view.geez_tokens):
+        return True
+    if any(_LATIN_CONDITION.match(t) and t not in _LATIN_CONDITION_EXCEPTIONS
+           for t in view.latin_tokens):
+        return True
+    return view.has("blackmail_condition")
+
+
 def blackmail(view: TextView) -> str | None:
+    """Exposure word + condition or demand. Money + photos alone is not blackmail."""
     if not view.has("exposure_words"):
         return None
-    if view.has("money_words"):
-        return "money_plus_exposure"
-    if view.has("share_threat"):
-        return "share_threat"
+    if has_condition(view):
+        return "exposure_plus_condition"
+    if view.has("blackmail_demand"):
+        return "exposure_plus_demand"
     return None
 
 
@@ -74,12 +210,16 @@ def insult(view: TextView) -> str | None:
 
 
 def doxxing(view: TextView, raw: str, other_abuse: bool) -> str | None:
-    """A phone number is doxxing unless someone is plainly sharing their own."""
-    if not find_phone_numbers(raw):
-        return None
-    if view.has("self_reference") and not other_abuse:
-        return "own_number"
-    return "phone_number"
+    """A phone number, or doxxing words with an address/@handle, is doxxing,
+    unless someone is plainly sharing their own number or a hotline."""
+    own = view.has("self_reference") and not other_abuse
+    if find_phone_numbers(raw):
+        return "own_number" if own else "phone_number"
+    if view.has("doxxing") and _has_locator(raw) and not own:
+        return "doxxing_words"
+    if only_hotlines(raw) and not other_abuse:
+        return "hotline_number"
+    return None
 
 
 def reporting_context(view: TextView) -> bool:
@@ -87,10 +227,11 @@ def reporting_context(view: TextView) -> bool:
     return view.has("reporting") and not view.has("second_person")
 
 
-CONTENT_RULES = (threat, threat_emoji, blackmail, sexual_harassment, gendered_insult, insult)
+CONTENT_RULES = (threat, threat_verb, threat_phrase, threat_emoji, blackmail,
+                 sexual_harassment, gendered_insult, insult)
 
 
-def detect(p: Prepared) -> Detection:
+def _rule_reasons(p: Prepared) -> list[str]:
     view = TextView(p.clean, p.geez)
     reasons = [r for r in (rule(view) for rule in CONTENT_RULES) if r]
     dox = doxxing(view, p.raw, other_abuse=bool(reasons))
@@ -98,5 +239,23 @@ def detect(p: Prepared) -> Detection:
         reasons.append(dox)
     if any(r in ABUSE_REASONS for r in reasons) and reporting_context(view):
         reasons = ["reporting_context"]
+    return reasons
+
+
+def quoted_for_help(p: Prepared) -> bool:
+    """A quoted (forwarded) message plus a help question, and nothing abusive
+    outside the quotes: the writer is asking for help, not abusing."""
+    if not QUOTE_RE.search(p.raw):
+        return False
+    outside = prepare(QUOTE_RE.sub(" ", p.raw))
+    if not TextView(outside.clean, outside.geez).has("help_question"):
+        return False
+    return not any(r in ABUSE_REASONS for r in _rule_reasons(outside))
+
+
+def detect(p: Prepared) -> Detection:
+    if quoted_for_help(p):
+        return Detection(["quoted_for_help"], [])
+    reasons = _rule_reasons(p)
     types = {ABUSE_REASONS[r] for r in reasons if ABUSE_REASONS.get(r)}
     return Detection(reasons, order_types(types))

@@ -12,6 +12,8 @@ MEDIUM_TYPES = frozenset({"sexual_harassment", "gendered_insult"})
 # Model agrees with a rule at >= 0.5; on its own (no rule) it flags at >= 0.7.
 MODEL_AGREE_THRESHOLD = 0.5
 MODEL_ALONE_THRESHOLD = 0.7
+# The GBV type model sets a type (when no GBV-type rule fires) at >= 0.6.
+TYPE_MODEL_THRESHOLD = 0.6
 
 
 def order_types(types) -> list[str]:
@@ -34,14 +36,15 @@ def severity(is_abusive: bool, gbv_types) -> str:
     return "low" if is_abusive else "none"
 
 
-def confidence(rules_fired: bool, model_score: float | None) -> str:
+def confidence(rules_fired: bool, model_score: float | None, type_model: bool = False) -> str:
     """high: rules fire (and the model agrees, if present);
-    medium: only one signal fires (rules without the model, or the model alone);
+    medium: only one signal fires (rules without the model, or a model alone:
+    the abuse model or the GBV type model);
     low otherwise."""
     if rules_fired:
         agrees = model_score is None or model_score >= MODEL_AGREE_THRESHOLD
         return "high" if agrees else "medium"
-    if model_flags(model_score):
+    if type_model or model_flags(model_score):
         return "medium"
     return "low"
 

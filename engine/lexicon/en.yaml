@@ -39,6 +39,7 @@ sexual_harassment:
   - naked
   - boobs
   - dick pic
+  - explicit   # from data/lexicon_suggestions.csv (keep=yes)
   - horny
   - sexy
 
@@ -75,37 +76,39 @@ exposure_words:
   - picture
   - video
   - screenshot
+  - private   # from data/lexicon_suggestions.csv (keep=yes)
+  - nudes
+  - chat
+  - secret
   - facebook
   - tiktok
   - telegram
 
-money_words:
-  - pay
-  - paid
-  - birr
-  - money
-  - send money
-  - transfer
-  - cash
-  - telebirr
-
-share_threat:
+blackmail_condition:   # with an exposure word -> blackmail
   - if you don't
   - if you do not
+  - if you dont
+  - if u dont
+  - if u don't
   - unless
   - or else
-  - or i will
+  - or i
+  - or i'm
   - or i'll
-  - i will post
-  - i'll post
-  - i will share
-  - i'll share
-  - i will leak
-  - i will send
-  - i will expose
-  - everyone will see
-  - the whole world will see
-  - your family will see
+  - or we
+  - or you
+  - or u
+  - or your
+  - or ur
+  - or everyone
+
+blackmail_demand:      # with an exposure word -> blackmail
+  - unblock   # from data/lexicon_suggestions.csv (keep=yes)
+
+help_question:
+  - what should i do
+  - what do i do
+  - what can i do
 
 second_person:
   - you
@@ -121,6 +124,8 @@ self_reference:
   - call me
   - text me
   - reach me
+  - it's me
+  - it is me
 
 reporting:
   - police

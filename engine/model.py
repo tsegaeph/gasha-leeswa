@@ -8,6 +8,10 @@ Which model is used is set in models/model.yaml (`best: tfidf` or
                the packages are missing, falls back to tfidf.
 Models are loaded once and cached. Input is the normalized text from
 engine.normalize (the same cleanup used at training time).
+
+The GBV type model (models/gbv_types.joblib, training/train_gbv.py) is a
+separate, small multi-class model: type_proba() gives a probability per GBV
+type and "safe". classify() uses it only when no GBV-type rule fires.
 """
 
 from __future__ import annotations
@@ -22,6 +26,7 @@ MODELS_DIR = Path(__file__).resolve().parent.parent / "models"
 MODEL_PATH = MODELS_DIR / "abuse.joblib"
 TRANSFORMER_DIR = MODELS_DIR / "transformer"
 CONFIG_PATH = MODELS_DIR / "model.yaml"
+TYPE_MODEL_PATH = MODELS_DIR / "gbv_types.joblib"
 BACKENDS = ("tfidf", "transformer")
 MAX_LENGTH = 128
 
@@ -109,3 +114,22 @@ def score(clean_text: str) -> float | None:
     if model is None or not clean_text.strip():
         return None
     return model.predict_proba([clean_text])[0]
+
+
+@lru_cache(maxsize=1)
+def load_type_model():
+    """The GBV type pipeline, or None if models/gbv_types.joblib is missing."""
+    if not TYPE_MODEL_PATH.exists():
+        return None
+    import joblib
+
+    return joblib.load(TYPE_MODEL_PATH)
+
+
+def type_proba(clean_text: str) -> dict[str, float] | None:
+    """Probability per class ("safe" + GBV types), or None without a type model."""
+    pipe = load_type_model()
+    if pipe is None or not clean_text.strip():
+        return None
+    probs = pipe.predict_proba([clean_text])[0]
+    return {str(c): float(p) for c, p in zip(pipe.classes_, probs)}

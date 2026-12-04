@@ -38,8 +38,32 @@
     Colab T4 with the same split (not run yet).
   - `tests/test_model.py`.
 
-Re-run M2: `python -m training.load_public && python -m training.train &&
-python -m training.evaluate`.
+- **M2c** — GBV-aware engine (see `models/RESULTS.md`):
+  - Transformer (`models/transformer/`, afro-xlmr-base, Kaggle, transformers
+    4.57.6) loads and predicts correctly with transformers 5.26 / torch 2.15 CPU
+    (matches the notebook's probabilities, max diff 0.012). Dev mean macro-F1
+    0.773 vs TF-IDF 0.772 (Ge'ez 0.801 vs 0.775, Latin 0.724 vs 0.775), ~83 ms
+    vs ~0.8 ms per message, 1.1 GB vs 4 MB → **`best: tfidf`** (transformer must
+    gain ≥ 0.01 to be chosen). Versions recorded in `requirements.txt`.
+  - `engine/rules.py`: Amharic threat verbs (እ-<harm stem>-ሻለሁ/-ሽዋለሁ/-ሻለን,
+    Latin -shalehu…, stems in lexicon `harm_verbs`), English threat phrases;
+    blackmail = exposure word + condition (ካል-/ካላ-, kal-/kala-, or/unless/if you
+    don't) or demand (money + photos alone is no longer blackmail); doxxing
+    words + address/@handle; phones with spaced/dotted digits or digits in
+    words; safe exemptions `own_number`, `hotline_number` (7711, 6388),
+    `quoted_for_help`, `reporting_context` — no model can override them.
+  - GBV type model `models/gbv_types.joblib` (`training/train_gbv.py`): 6-class
+    TF-IDF + LR on the AI team rows + Latin copies; grouped 5-fold CV accuracy
+    0.783 (stratified 0.836); classify() uses it only when no GBV-type rule
+    fires, at p ≥ 0.6 (reason `type_model`).
+  - Lexicon: the 16 `keep=yes` words of `data/lexicon_suggestions.csv` added;
+    `training.evaluate` now keeps reviewed rows when regenerating that file.
+  - Team messages, type accuracy: 0.384 → 0.579 rules only, 0.692 full engine
+    (CV); safe false alarms 10 → 0 (rules) / 2 (full).
+  - `tests/test_rules_m2c.py`.
+
+Re-run: `python -m training.load_public && python -m training.train &&
+python -m training.train_gbv && python -m training.evaluate`.
 
 ## Left / open
 
@@ -47,11 +71,19 @@ Roadmap: Afaan Oromoo and Tigrinya.
 
 - Native-speaker review: `engine/lexicon/*.yaml`, `engine/explanations.yaml`
   (am sentences unchecked), `data/translit_review.csv` (review in progress).
-- **Rules recall is low on the team messages**: type accuracy 38% on the
-  318 AI-written rows (threat 13%, gendered insult 19%, sexual harassment
-  23%). Biggest lever: native-speaker review of
-  `data/lexicon_suggestions.csv` → `engine/lexicon/*.yaml`. The model adds
-  little at 0.7 (it was trained on political hate, not GBV).
+- **Weakest types** on the team messages (full engine, CV): threat 45%,
+  gendered insult 43%, sexual harassment 59%. Misses are mostly indirect
+  threats ("you will regret it", "you won't be safe") and insults without a
+  slur. The abuse model adds almost nothing (team AUC 0.58 TF-IDF, 0.64
+  transformer): it was trained on political hate, not GBV.
+- The GBV type model is trained on 318 AI-written, partly parallel rows: real
+  messages will score lower. 2 safe false alarms remain (GBV-281, GBV-293).
+- Native-speaker review needed: `harm_verbs`, `blackmail_condition`,
+  `doxxing`, `help_question` lists, new am explanations.
+- Known rule limits: ተ/ጠ fold together, so a "come" verb (መጣ) with -ሻለሁ
+  would match "hit" (መታ); the English word list ignores negation ("I will
+  not hurt you" still matches `hurt you`); threats about posting
+  (exposure without a condition, e.g. GBV-004) are labelled blackmail.
 - No `source=human` rows in `data/gbv/team_messages.csv` yet: the final test
   has not been run.
 - AfriHate access (gated) and the Colab transformer run; then re-run

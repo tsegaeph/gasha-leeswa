@@ -1,0 +1,136 @@
+{
+  "rows": 318,
+  "groups": 138,
+  "C": 10.0,
+  "folds": 5,
+  "seed": 42,
+  "threshold": 0.6,
+  "stratified": {
+    "accuracy": 0.8364779874213837,
+    "n": 318,
+    "by_type": {
+      "blackmail": {
+        "n": 53,
+        "accuracy": 0.9433962264150944,
+        "fires_at_0.6": 0.6037735849056604,
+        "fires_correct_at_0.6": 0.6037735849056604
+      },
+      "doxxing": {
+        "n": 53,
+        "accuracy": 0.9811320754716981,
+        "fires_at_0.6": 0.8113207547169812,
+        "fires_correct_at_0.6": 0.8113207547169812
+      },
+      "gendered_insult": {
+        "n": 53,
+        "accuracy": 0.8490566037735849,
+        "fires_at_0.6": 0.33962264150943394,
+        "fires_correct_at_0.6": 0.33962264150943394
+      },
+      "safe": {
+        "n": 53,
+        "accuracy": 0.6226415094339622,
+        "fires_at_0.6": 0.018867924528301886,
+        "fires_correct_at_0.6": 0.0
+      },
+      "sexual_harassment": {
+        "n": 53,
+        "accuracy": 0.7924528301886793,
+        "fires_at_0.6": 0.37735849056603776,
+        "fires_correct_at_0.6": 0.37735849056603776
+      },
+      "threat": {
+        "n": 53,
+        "accuracy": 0.8301886792452831,
+        "fires_at_0.6": 0.4716981132075472,
+        "fires_correct_at_0.6": 0.4716981132075472
+      }
+    },
+    "by_language": {
+      "am": {
+        "n": 106,
+        "accuracy": 0.8018867924528302,
+        "fires_at_0.6": 0.37735849056603776,
+        "fires_correct_at_0.6": 0.37735849056603776
+      },
+      "am_latn": {
+        "n": 108,
+        "accuracy": 0.9444444444444444,
+        "fires_at_0.6": 0.6111111111111112,
+        "fires_correct_at_0.6": 0.6018518518518519
+      },
+      "en": {
+        "n": 104,
+        "accuracy": 0.7596153846153846,
+        "fires_at_0.6": 0.3173076923076923,
+        "fires_correct_at_0.6": 0.3173076923076923
+      }
+    },
+    "safe_false_alarms_at_0.6": 1,
+    "precision_when_fires": 0.9928057553956835
+  },
+  "grouped": {
+    "accuracy": 0.7830188679245284,
+    "n": 318,
+    "by_type": {
+      "blackmail": {
+        "n": 53,
+        "accuracy": 0.9056603773584906,
+        "fires_at_0.6": 0.5283018867924528,
+        "fires_correct_at_0.6": 0.5283018867924528
+      },
+      "doxxing": {
+        "n": 53,
+        "accuracy": 0.9245283018867925,
+        "fires_at_0.6": 0.8113207547169812,
+        "fires_correct_at_0.6": 0.8113207547169812
+      },
+      "gendered_insult": {
+        "n": 53,
+        "accuracy": 0.7924528301886793,
+        "fires_at_0.6": 0.3018867924528302,
+        "fires_correct_at_0.6": 0.3018867924528302
+      },
+      "safe": {
+        "n": 53,
+        "accuracy": 0.5094339622641509,
+        "fires_at_0.6": 0.05660377358490566,
+        "fires_correct_at_0.6": 0.0
+      },
+      "sexual_harassment": {
+        "n": 53,
+        "accuracy": 0.7924528301886793,
+        "fires_at_0.6": 0.2830188679245283,
+        "fires_correct_at_0.6": 0.2830188679245283
+      },
+      "threat": {
+        "n": 53,
+        "accuracy": 0.7735849056603774,
+        "fires_at_0.6": 0.33962264150943394,
+        "fires_correct_at_0.6": 0.33962264150943394
+      }
+    },
+    "by_language": {
+      "am": {
+        "n": 106,
+        "accuracy": 0.7924528301886793,
+        "fires_at_0.6": 0.33962264150943394,
+        "fires_correct_at_0.6": 0.33962264150943394
+      },
+      "am_latn": {
+        "n": 108,
+        "accuracy": 0.8425925925925926,
+        "fires_at_0.6": 0.4722222222222222,
+        "fires_correct_at_0.6": 0.4444444444444444
+      },
+      "en": {
+        "n": 104,
+        "accuracy": 0.7115384615384616,
+        "fires_at_0.6": 0.34615384615384615,
+        "fires_correct_at_0.6": 0.34615384615384615
+      }
+    },
+    "safe_false_alarms_at_0.6": 3,
+    "precision_when_fires": 0.975609756097561
+  }
+}

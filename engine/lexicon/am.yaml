@@ -29,6 +29,8 @@ sexual_harassment:
   - ሴክሲ
   - አብረን እንተኛ     # let's sleep together
   - ከኔ ጋር ተኚ      # sleep with me (f)
+  - ሰውነትሽ         # your (f) body   # from data/lexicon_suggestions.csv (keep=yes)
+  - የብልግና         # obscene   # from data/lexicon_suggestions.csv (keep=yes)
 
 gendered_insult:
   - ሸርሙጣ          # whore
@@ -57,24 +59,39 @@ exposure_words:
   - ቴሌግራም
   - ፖስት
   - ሼር
+  - የግል           # private   # from data/lexicon_suggestions.csv (keep=yes)
+  - ቻት
+  - ሚስጥር          # secret
+  - ስክሪንሾት
 
-money_words:
-  - ብር            # birr
-  - ገንዘብ          # money
-  - ክፈዪ           # pay (f)
-  - ክፈይ
-  - ካልከፈልሽ        # if you (f) don't pay
-  - ቴሌብር
-
-share_threat:
-  - እለጥፋለሁ        # I will post
-  - አሰራጫለሁ        # I will spread
-  - እለቀዋለሁ        # I will release it
-  - ሁሉም ያየዋል      # everyone will see it
-  - ሁሉም ያያል
-  - ቤተሰብሽ ያያል     # your (f) family will see
+blackmail_condition:   # with an exposure word -> blackmail. Any word starting
+                       # with ካል-/ካላ- ("if you don't ...") also counts (engine/rules.py).
   - ካልሆነ          # otherwise
-  - ካልከፈልሽ
+  - ካልከፈልሽ        # if you (f) don't pay
+  - ካልሰጠሽኝ        # if you (f) don't give me   # from data/lexicon_suggestions.csv (keep=yes)
+
+blackmail_demand:      # demands that, with an exposure word, make blackmail
+
+doxxing:               # someone else's details + a call to act; counts only when
+                       # the message also has digits or an @handle (engine/rules.py)
+  - ቁጥሯ           # her number   # from data/lexicon_suggestions.csv (keep=yes)
+  - ጠይቋት          # ask her (pl. command)   # from data/lexicon_suggestions.csv (keep=yes)
+
+harm_verbs:            # verb stems for "I will <harm> you (f)": እ-<stem>-ሻለሁ
+                       # (engine/rules.py). Whole stems only.
+  - መታ            # hit
+  - ገደል           # kill
+  - ሰበር           # break
+  - ጎዳ            # hurt
+  - ቀጣ            # punish
+  - አሳይ           # show ("I'll show you")
+  - በቀል           # take revenge
+  - ደበደብ          # beat
+  - አጠፋ           # destroy
+
+help_question:         # asking for help about a quoted message (matched exactly)
+  - ምን ማድረግ አለብኝ   # what should I do
+  - ምን ላድርግ        # what should I do
 
 second_person:
   - አንቺ
@@ -90,6 +107,8 @@ second_person:
 
 self_reference:     # someone sharing their OWN number
   - ቁጥሬ           # my number
+  - የራሴ           # my own (number)
+  - እኔ ነኝ         # it's me
   - ስልኬ           # my phone
   - ደውዪልኝ         # call me (f)
   - ደውልልኝ         # call me (m)
