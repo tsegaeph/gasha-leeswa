@@ -1,2 +1,172 @@
-# English bot text.
-start: hello
+# English bot text for Gasha (@QIMEMBot). All survivor-facing text lives here
+# and in am.yaml. Plain text (no Markdown). {placeholders} are filled by code.
+
+# ---------- Disguise: "Ye-Bet Migib" recipe bot ----------
+bot_name: Ye-Bet Migib
+recipe_menu: |-
+  🍲 Ye-Bet Migib — home cooking
+
+  Pick a recipe below, or send /random for a surprise.
+random_button: 🎲 Random recipe
+
+commands:
+  start: Recipe menu
+  random: A random recipe
+  clear: Clear the kitchen table
+
+recipes:
+  shiro:
+    title: Shiro wot
+    body: |-
+      🥣 Shiro wot (serves 4)
+
+      You need: 1 cup shiro powder, 2 red onions (finely chopped), 3 garlic cloves, 1 tomato, 3 tbsp oil, 3 cups water, salt.
+
+      1. Cook the onions in a dry pot until soft, then add the oil.
+      2. Add garlic and chopped tomato; cook 3 minutes.
+      3. Pour in the water and bring to a boil.
+      4. Whisk in the shiro powder slowly so no lumps form.
+      5. Simmer 10–15 minutes, stirring, until thick. Salt to taste.
+      Serve hot with injera.
+  misir:
+    title: Misir wot
+    body: |-
+      🍛 Misir wot (serves 4)
+
+      You need: 2 cups red lentils (washed), 2 red onions (finely chopped), 3 tbsp berbere, 4 tbsp oil or niter kibbeh, 3 garlic cloves, 1 tsp ginger, 4 cups water, salt.
+
+      1. Cook the onions in a dry pot until soft, then add the oil.
+      2. Stir in berbere, garlic and ginger; cook 5 minutes on low heat.
+      3. Add the lentils and water.
+      4. Simmer 25 minutes until the lentils are soft, adding water if needed.
+      5. Salt to taste.
+      Serve with injera.
+  firfir:
+    title: Firfir
+    body: |-
+      🥘 Firfir (serves 2)
+
+      You need: 3 injera (a day old is best), 1 red onion (chopped), 2 tbsp berbere, 3 tbsp oil or niter kibbeh, 1 tomato, 1 cup water, salt.
+
+      1. Tear the injera into small pieces.
+      2. Fry the onion in the oil until golden.
+      3. Add berbere and tomato; cook 3 minutes.
+      4. Add the water and simmer 5 minutes into a sauce.
+      5. Fold in the injera until it soaks up the sauce. Salt to taste.
+      Good for breakfast with coffee.
+  kitfo:
+    title: Kitfo
+    body: |-
+      🥩 Kitfo (serves 2)
+
+      You need: 500 g very lean beef (finely minced), 3 tbsp niter kibbeh, 1 tsp mitmita, ½ tsp korerima, salt. Ayib (fresh cheese) and gomen on the side.
+
+      1. Melt the niter kibbeh in a pan on low heat; take it off the heat.
+      2. Stir in mitmita, korerima and a pinch of salt.
+      3. Mix the warm butter into the beef.
+      4. Serve as it is, or warm 1 minute for "leb leb".
+      Serve with ayib, gomen and kocho or injera.
+  genfo:
+    title: Genfo
+    body: |-
+      🥄 Genfo (serves 3)
+
+      You need: 2 cups barley or wheat flour, 4 cups water, ½ tsp salt, 4 tbsp niter kibbeh, 2 tbsp berbere.
+
+      1. Toast the flour lightly in a dry pan.
+      2. Boil the water with the salt.
+      3. Add the flour little by little, stirring hard with a wooden spoon.
+      4. Keep stirring 10 minutes until thick and smooth.
+      5. Put it in a bowl, make a well in the middle, fill it with melted kibbeh and berbere.
+      Eat warm, dipping each bite in the well.
+
+cleared: |-
+  🧹 The table is clear.
+
+  Tip: you can also tidy this chat from Telegram's menu (⋮ → Clear history).
+
+# ---------- Real menu (after the secret word) ----------
+lang_button: English
+
+# Shown the first time the real menu opens in a session, in both languages,
+# before she chooses a language.
+intro: |-
+  🛡 Before you start
+  • Telegram can keep what you send here on its servers and on your phone.
+  • This bot keeps nothing after the session ends: nothing is written down.
+  • Type /clear at any time. It deletes this conversation and the bot goes back to recipes.
+  • After 30 minutes of silence the bot forgets the session by itself.
+  Choose your language:
+
+menu: |-
+  🛡 Gasha — you are not alone.
+
+  Forward me the messages that worry you (one or several). I will look at them and reply with a short summary and what you can do. I will not repeat their words.
+
+  Type /clear at any time to delete this conversation.
+
+ack: 📥 Received. Forward more, or tap Done.
+done_button: ✅ Done
+nothing_pending: Nothing new to look at. Forward a message first.
+
+summary:
+  header: "📋 Summary of {n} message(s):"
+  type_line: "• {name}: {count}"
+  not_harmful_line: "• Nothing harmful found: {count}"
+  severity_line: "Highest severity: {severity}"
+  why_header: "Why:"
+  why_line: "• {name}: {explain}"
+
+severity:
+  none: none
+  low: low
+  medium: medium
+  high: high
+
+types:
+  threat:
+    name: Threat
+    explain: It threatens to hurt you or someone close to you.
+    guidance:
+      - If you are in danger now, go to a safe place and call the police (991) or someone you trust.
+      - Do not reply and do not agree to meet the person.
+      - Take screenshots that show the sender and the date before you block.
+  blackmail:
+    name: Blackmail
+    explain: It demands something from you and threatens to share private photos or information.
+    guidance:
+      - Do not pay and do not send anything more. Paying usually brings more demands.
+      - Keep the messages (screenshots with sender and date), then block and report the account.
+      - Sharing private images without consent is a crime. EWLA can advise you for free.
+  doxxing:
+    name: Sharing your personal details
+    explain: It shares your phone number, address or account so that others can find you.
+    guidance:
+      - "Hide your number: Telegram → Settings → Privacy and Security → Phone Number → Nobody."
+      - Ask the group admins to remove the post, and report it to Telegram.
+      - If your home address is out, think about staying with someone you trust for a few days.
+  sexual_harassment:
+    name: Sexual harassment
+    explain: It contains unwanted sexual words or requests.
+    guidance:
+      - You did nothing wrong. Block and report the sender (open the chat → ⋮ → Block / Report).
+      - "Stop strangers adding you to groups: Settings → Privacy and Security → Groups → My Contacts."
+  gendered_insult:
+    name: Insult aimed at women
+    explain: It insults you for being a woman.
+    guidance:
+      - These words say something about the sender, not about you.
+      - Mute, block or report the sender; ask group admins to remove the message.
+  other:
+    name: Other abusive language
+    explain: It contains insulting or hateful words.
+    guidance:
+      - You can mute or block the sender, and keep screenshots in case it continues.
+
+guidance_header: "🧭 What you can do:"
+no_harm: No harmful content found in these messages. If something still feels wrong, trust yourself and talk to someone.
+
+contacts: |-
+  📞 Free support (call from a phone that feels safe):
+  • EWLA — Ethiopian Women Lawyers Association, legal aid: 7711
+  • Setaweet — women's support: 6388

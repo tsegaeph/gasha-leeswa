@@ -34,8 +34,11 @@ Each bot runs in the foreground with long polling. Stop it with Ctrl+C.
 .venv/bin/python -m zebegna.main
 ```
 
-Send `/start` to the bot in Telegram; it replies `hello`. If a token is
-missing, the bot exits with an error saying which variable to set.
+Gasha looks like a recipe bot (`/start`, `/random`, `/clear`). Sending the
+`SECRET_WORD` from `.env` opens the real menu; forward messages to get a
+summary and safety guidance; `/clear` deletes the conversation. If a token or
+the secret word is missing, the bot exits with an error saying which variable
+to set. Zebegna still only replies `hello` to `/start`.
 
 ## Run tests
 

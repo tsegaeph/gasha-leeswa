@@ -26,7 +26,8 @@ def test_import(name):
 def test_start_text_from_content():
     from shared.content import text
 
-    assert text("start") == "hello"
+    assert text("commands.start", "en") == "Recipe menu"
+    assert text("summary.header", "en", n=2).endswith("2 message(s):")
 
 
 def test_missing_token_exits(monkeypatch, tmp_path):

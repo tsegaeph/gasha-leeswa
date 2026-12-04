@@ -2,10 +2,12 @@
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 import yaml
 
 CONTENT_DIR = Path(__file__).resolve().parent.parent / "content"
+LANGS = ("am", "en")
 
 
 @lru_cache(maxsize=None)
@@ -14,6 +16,17 @@ def _load(lang: str) -> dict:
         return yaml.safe_load(f) or {}
 
 
-def text(key: str, lang: str = "en") -> str:
-    """Return the text for `key` in `lang`."""
-    return _load(lang)[key]
+def get(key: str, lang: str = "en") -> Any:
+    """Return the raw value at a dotted `key` (e.g. "types.threat.guidance")."""
+    node: Any = _load(lang)
+    for part in key.split("."):
+        node = node[part]
+    return node
+
+
+def text(key: str, lang: str = "en", **fmt) -> str:
+    """Return the text at a dotted `key` in `lang`, formatted with `fmt`."""
+    value = get(key, lang)
+    if not isinstance(value, str):
+        raise TypeError(f"content key {key!r} is not text")
+    return value.format(**fmt) if fmt else value

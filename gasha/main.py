@@ -1,22 +1,246 @@
-"""Gasha bot entry point (M0: replies hello to /start)."""
+"""Gasha bot (@QIMEMBot): recipe-bot disguise, secret menu, forward → summary.
 
-from telegram import Update
-from telegram.ext import Application, CommandHandler, ContextTypes
+Run: .venv/bin/python -m gasha.main
 
-from shared.botutil import require_token
-from shared.content import text
+Privacy: sessions live in memory only; message text is classified on arrival
+and dropped, never logged or written to disk. The secret word is never logged.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+
+from telegram import (BotCommand, InlineKeyboardButton, InlineKeyboardMarkup,
+                      Message, Update)
+from telegram.error import TelegramError
+from telegram.ext import (Application, CallbackQueryHandler, CommandHandler,
+                          ContextTypes, MessageHandler, filters)
+
+from engine.classify import classify
+from gasha import disguise, flows
+from gasha.session import BATCH_WAIT, Session, SessionStore
+from shared.botutil import require_secret, require_token
+from shared.content import LANGS, text
+
+log = logging.getLogger("gasha")
+
+SWEEP_EVERY = 60  # seconds between inactivity sweeps
+DELETE_CHUNK = 100  # Telegram's limit for deleteMessages
+
+STORE = "store"
+SECRET = "secret"
 
 
-async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    await update.message.reply_text(text("start"))
+# ---------- helpers ----------
+
+def _store(context: ContextTypes.DEFAULT_TYPE) -> SessionStore:
+    return context.application.bot_data[STORE]
+
+
+def _lang(s: Session, update: Update) -> str:
+    user = update.effective_user
+    return disguise.disguise_lang(s.lang, user.language_code if user else None)
+
+
+def recipe_keyboard(lang: str) -> InlineKeyboardMarkup:
+    rows = [[InlineKeyboardButton(disguise.recipe_title(k, lang), callback_data=f"recipe:{k}")]
+            for k in disguise.RECIPE_KEYS]
+    rows.append([InlineKeyboardButton(text("random_button", lang), callback_data="random")])
+    return InlineKeyboardMarkup(rows)
+
+
+def lang_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup([[InlineKeyboardButton(text("lang_button", l), callback_data=f"lang:{l}")
+                                  for l in LANGS]])
+
+
+def done_keyboard(lang: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup([[InlineKeyboardButton(text("done_button", lang), callback_data="done")]])
+
+
+async def send(context: ContextTypes.DEFAULT_TYPE, s: Session, body: str, **kw) -> Message:
+    """Send a message and track its id for /clear."""
+    msg = await context.bot.send_message(s.chat_id, body, **kw)
+    s.track(msg.message_id)
+    if _store(context).peek(s.chat_id) is not s:  # wiped (/clear) while sending
+        await delete_all(context, s.chat_id, [msg.message_id])
+    return msg
+
+
+async def delete_all(context: ContextTypes.DEFAULT_TYPE, chat_id: int, ids: list[int]) -> None:
+    """Best-effort delete (bots may delete private messages < 48 h old)."""
+    for i in range(0, len(ids), DELETE_CHUNK):
+        try:
+            await context.bot.delete_messages(chat_id, ids[i:i + DELETE_CHUNK])
+        except TelegramError as e:
+            log.warning("delete_messages failed: %s", type(e).__name__)
+
+
+# ---------- disguise commands ----------
+
+async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    s = _store(context).get(update.effective_chat.id)
+    s.track(update.effective_message.message_id)
+    lang = _lang(s, update)
+    await send(context, s, text("recipe_menu", lang), reply_markup=recipe_keyboard(lang))
+
+
+async def cmd_random(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    s = _store(context).get(update.effective_chat.id)
+    s.track(update.effective_message.message_id)
+    await send(context, s, disguise.random_recipe(_lang(s, update)))
+
+
+async def cmd_clear(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """The exit: delete every tracked message, wipe the session, show a recipe."""
+    store = _store(context)
+    chat_id = update.effective_chat.id
+    s = store.get(chat_id)
+    s.track(update.effective_message.message_id)
+    lang = _lang(s, update)
+    ids = list(s.message_ids)
+    store.wipe(chat_id)
+    await delete_all(context, chat_id, ids)
+    await context.bot.send_message(chat_id, disguise.random_recipe(lang) + "\n\n" + text("cleared", lang))
+
+
+# ---------- messages ----------
+
+async def on_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    store = _store(context)
+    msg = update.effective_message
+    s = store.get(update.effective_chat.id)
+    s.track(msg.message_id)
+    body = msg.text or msg.caption
+    action = disguise.route(body, context.application.bot_data[SECRET], s.unlocked,
+                            forwarded=msg.forward_origin is not None)
+
+    if action == disguise.UNLOCK:
+        s.unlocked = True
+        if not s.intro_seen:
+            await send(context, s, flows.intro(), reply_markup=lang_keyboard())
+        else:
+            await send(context, s, text("menu", _lang(s, update)))
+        return
+
+    if action == disguise.RECIPE:
+        await send(context, s, disguise.random_recipe(_lang(s, update)))
+        return
+
+    # COLLECT: classify now, keep only the result, never the text.
+    if not body:
+        return  # sticker / photo without caption: nothing to analyse
+    result = await asyncio.to_thread(classify, body)
+    if store.peek(s.chat_id) is not s:
+        return  # wiped meanwhile
+    s.add_result(result)
+    if not s.ack_sent:
+        s.ack_sent = True
+        lang = _lang(s, update)
+        await send(context, s, text("ack", lang), reply_markup=done_keyboard(lang))
+    schedule_summary(context, s, update)
+
+
+def schedule_summary(context: ContextTypes.DEFAULT_TYPE, s: Session, update: Update) -> None:
+    """(Re)start the 4-second quiet timer."""
+    s.cancel_timer()
+    lang = _lang(s, update)
+
+    async def later() -> None:
+        await asyncio.sleep(BATCH_WAIT)
+        s.timer = None
+        await send_summary(context, s, lang)
+
+    s.timer = asyncio.create_task(later())
+
+
+async def send_summary(context: ContextTypes.DEFAULT_TYPE, s: Session, lang: str) -> None:
+    if _store(context).peek(s.chat_id) is not s or not s.pending:
+        return
+    results = s.take_pending()
+    await send(context, s, flows.build_summary(results, lang))
+    await send(context, s, flows.build_guidance(results, lang))
+
+
+# ---------- buttons ----------
+
+async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    q = update.callback_query
+    s = _store(context).get(update.effective_chat.id)
+    data = q.data or ""
+    lang = _lang(s, update)
+
+    if data.startswith("recipe:") and data[7:] in disguise.RECIPE_KEYS:
+        await q.answer()
+        await send(context, s, disguise.recipe(data[7:], lang))
+    elif data == "random":
+        await q.answer()
+        await send(context, s, disguise.random_recipe(lang))
+    elif data.startswith("lang:") and data[5:] in LANGS and s.unlocked:
+        await q.answer()
+        s.lang, s.intro_seen = data[5:], True
+        await q.edit_message_text(text("menu", s.lang))
+    elif data == "done" and s.unlocked:
+        if not s.pending:
+            await q.answer(text("nothing_pending", lang))
+            return
+        await q.answer()
+        s.cancel_timer()
+        await send_summary(context, s, lang)
+    else:
+        await q.answer()
+
+
+async def on_error(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
+    # Log the error type only: never the update (it may contain her messages).
+    log.error("handler error: %s", type(context.error).__name__)
+
+
+# ---------- lifecycle ----------
+
+async def post_init(app: Application) -> None:
+    for lang in LANGS:
+        cmds = [BotCommand(c, d) for c, d in disguise.commands(lang)]
+        await app.bot.set_my_commands(cmds, language_code=None if lang == "en" else lang)
+    await asyncio.to_thread(classify, "warm up")  # load word lists / model once
+
+    async def sweep() -> None:
+        while True:
+            await asyncio.sleep(SWEEP_EVERY)
+            app.bot_data[STORE].expire()
+
+    app.bot_data["sweeper"] = asyncio.create_task(sweep())
+
+
+async def post_shutdown(app: Application) -> None:
+    task = app.bot_data.get("sweeper")
+    if task:
+        task.cancel()
+
+
+def build_app(token: str, secret: str) -> Application:
+    app = (Application.builder().token(token)
+           .post_init(post_init).post_shutdown(post_shutdown).build())
+    app.bot_data[STORE] = SessionStore()
+    app.bot_data[SECRET] = secret
+    private = filters.ChatType.PRIVATE
+    app.add_handler(CommandHandler("start", cmd_start, filters=private))
+    app.add_handler(CommandHandler("random", cmd_random, filters=private))
+    app.add_handler(CommandHandler("clear", cmd_clear, filters=private))
+    app.add_handler(MessageHandler(private & ~filters.COMMAND, on_message))
+    app.add_handler(CallbackQueryHandler(on_button))
+    app.add_error_handler(on_error)
+    return app
 
 
 def main() -> None:
+    logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     token = require_token("GASHA_TOKEN", "Gasha")
-    app = Application.builder().token(token).build()
-    app.add_handler(CommandHandler("start", start))
+    secret = require_secret()
+    app = build_app(token, secret)
     print("Gasha bot running (long polling). Press Ctrl+C to stop.")
-    app.run_polling(allowed_updates=Update.ALL_TYPES)
+    app.run_polling(allowed_updates=[Update.MESSAGE, Update.CALLBACK_QUERY])
 
 
 if __name__ == "__main__":

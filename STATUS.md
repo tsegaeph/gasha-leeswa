@@ -62,6 +62,27 @@
     (CV); safe false alarms 10 → 0 (rules) / 2 (full).
   - `tests/test_rules_m2c.py`.
 
+- **M3** — Gasha base (@QIMEMBot), `.venv/bin/python -m gasha.main`:
+  - Disguise "Ye-Bet Migib": 5 recipes (shiro, misir wot, firfir, kitfo,
+    genfo) in `content/{am,en}.yaml`; `/start` recipe menu, `/random`. Any
+    text that is not `SECRET_WORD` (case-insensitive, constant-time, never
+    logged; a *forwarded* message never unlocks) gets a recipe.
+    (`gasha/disguise.py`)
+  - Secret word → "Before you start" screen (am + en) → language buttons →
+    real menu. Shown once per session (sessions are not remembered).
+  - Forwarding: each message is classified on arrival and only the
+    `classify()` result is kept (the text is never stored); after 4 s of quiet
+    or the "✅ Done" button → summary (counts by type, highest severity, one
+    explanation line per type) and guidance by type + EWLA 7711 / Setaweet
+    6388 as text. (`gasha/flows.py`)
+  - `/clear`: deletes every tracked message id (hers and the bot's, via
+    `deleteMessages`), wipes the session, replies with a recipe + "clear
+    history" tip. Sessions auto-wipe from memory after 30 min of inactivity
+    (sweep every 60 s, plus lazy check). (`gasha/session.py`)
+  - `set_my_commands`: only start/random/clear, food descriptions (en default
+    + am). Errors are logged by type only, never with the update.
+  - `tests/test_gasha.py`.
+
 Re-run: `python -m training.load_public && python -m training.train &&
 python -m training.train_gbv && python -m training.evaluate`.
 
@@ -94,4 +115,11 @@ Roadmap: Afaan Oromoo and Tigrinya.
   limit this.
 - Syllable "frequency" for the review CSV comes only from the lexicon and
   explanation files; replace with real corpus counts when available.
-- Content files, bots, referral, mock dashboard — later milestones.
+- Gasha: per-type explanation lines come from `content/*.yaml`, not from
+  the engine's per-message explanation. Amharic bot text (recipes, intro,
+  guidance) is a draft: needs native-speaker review. The 30-min auto-wipe
+  forgets the session but does not delete the chat messages (only /clear
+  does). The secret-word message stays in the chat until /clear.
+  Non-text forwards (photo without caption, voice) are ignored.
+- Later milestones: check-in, consent, evidence PDF, referral, Zebegna,
+  handoff, mock dashboard.
