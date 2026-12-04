@@ -6,7 +6,7 @@ Project context for the coding agent. Read this before every task and follow it 
 
 Two Telegram bots on one shared engine, for Ethiopian women facing online abuse (BRUH-Enat Hackathon 2026, Track 03: Protecting Women Online).
 
-1. **Engine** — `engine.classify(text)` understands Amharic (Ge'ez script), Amharic written in Latin letters, and English; Afaan Oromoo detection is added later. It labels abuse type and severity and explains why, fully offline.
+1. **Engine** — `engine.classify(text)` understands Amharic (Ge'ez script, `am`), Amharic written in Latin letters (`am_latn`), and English (`en`) — these three only. Afaan Oromoo and Tigrinya are on the roadmap, not in scope. It labels abuse type and severity and explains why, fully offline.
 2. **Gasha** (private bot for the woman) — disguised as a recipe bot ("Ye-Bet Migib"); a secret word opens the real menu. She forwards abusive messages; the bot replies with a **summary only** (never repeats the abuse), safety guidance by abuse type, an evidence PDF (only with consent), support buttons (EWLA 7711, Setaweet 6388), a silent one-tap check-in, a consented referral to a caseworker dashboard, and /exit to wipe the session.
 3. **Zebegna** (group moderation bot) — added to a Telegram group as admin. Runs `classify()` on every message; for harmful ones it alerts admins privately with Remove / Keep buttons, keeps evidence in memory, and offers a "Send support" one-time link that opens Gasha.
 4. **Caseworker dashboard** — built separately by the partner team (Next.js + Express). We only send it a JSON request (contract below). We provide a mock server for testing.
@@ -18,7 +18,7 @@ Two Telegram bots on one shared engine, for Ethiopian women facing online abuse 
 3. **Rules first, model second.** The engine must work with rules and word lists alone. The trained model is an optional extra signal.
 4. **No message text stored on disk.** Sessions live in memory. Evidence PDFs are built in memory, sent, then discarded.
 5. **Bots and tests call only `engine.classify(text)`.** Never import model internals elsewhere.
-6. **All user-facing text lives in `content/*.yaml`** (am, om, en). Never hard-code survivor-facing text.
+6. **All user-facing text lives in `content/*.yaml`** (am, en). Never hard-code survivor-facing text.
 7. **Git is local only.** Commit after every working step with a clear message. Never add a remote, never push, never rewrite history.
 8. Run `pytest -q` after every change. Never leave failing tests.
 9. Build what the current prompt asks and nothing more. Today's job is working, tested parts; connecting them end to end happens on Dec 5.
@@ -48,8 +48,8 @@ gasha-leeswa/
     lexicon/       # am.yaml, am_latn.yaml, en.yaml word lists (native-speaker reviewed)
     model.py       # optional trained model loader
     classify.py    # classify(text) -> dict (contract below)
-    explain.py     # explanation templates (am, om, en)
-  content/         # am.yaml, om.yaml, en.yaml: all bot text, guidance by abuse type
+    explain.py     # explanation templates (am, en)
+  content/         # am.yaml, en.yaml: all bot text, guidance by abuse type
   gasha/           # main.py, disguise.py, flows.py, report.py, referral.py
   zebegna/         # main.py, moderation.py, alerts.py
   shared/          # handoff codes Zebegna -> Gasha (in memory, one-time, 7-day expiry)
@@ -70,7 +70,7 @@ classify(text: str) -> {
   "severity": "none" | "low" | "medium" | "high",
   "confidence": "low" | "medium" | "high",
   "reasons": list[str],     # rule ids, e.g. "phone_number", "money_plus_exposure", "model_score"
-  "explanation": {"am": str, "om": str, "en": str},
+  "explanation": {"am": str, "en": str},
   "lang": "am" | "am_latn" | "en" | "unknown",
   "model_score": float | None,
 }

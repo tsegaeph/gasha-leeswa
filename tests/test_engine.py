@@ -226,7 +226,7 @@ def test_contract_shape():
     assert set(r) == {"is_abusive", "gbv_types", "severity", "confidence", "reasons",
                       "explanation", "lang", "model_score"}
     assert set(r["gbv_types"]) <= set(GBV_TYPES)
-    assert set(r["explanation"]) == {"am", "om", "en"}
+    assert set(r["explanation"]) == {"am", "en"}
     assert all(r["explanation"].values())
     assert r["model_score"] is None
 
@@ -236,7 +236,7 @@ def test_every_reason_has_explanations():
     from engine.rules import ABUSE_REASONS, INFO_REASONS
 
     for reason in (*ABUSE_REASONS, *INFO_REASONS, "no_signal"):
-        assert set(templates()[reason]) == {"am", "om", "en"}
+        assert set(templates()[reason]) == {"am", "en"}
 
 
 def test_empty_text():

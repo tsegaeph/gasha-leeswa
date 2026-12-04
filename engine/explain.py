@@ -1,4 +1,4 @@
-"""Explanation templates (am, om, en), loaded from engine/explanations.yaml."""
+"""Explanation templates (am, en), loaded from engine/explanations.yaml."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from pathlib import Path
 import yaml
 
 EXPLANATIONS_PATH = Path(__file__).resolve().parent / "explanations.yaml"
-LANGS = ("am", "om", "en")
+LANGS = ("am", "en")
 
 
 @lru_cache(maxsize=1)
