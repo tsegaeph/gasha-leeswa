@@ -1,0 +1,7 @@
+.venv/
+.env
+data/raw/
+__pycache__/
+*.pdf
+.pytest_cache/
+# models/*.joblib is intentionally tracked

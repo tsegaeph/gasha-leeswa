@@ -1,0 +1,105 @@
+# AGENTS.md — Gasha Le'Eswa (ጋሻ ለእሷ, "A shield for her")
+
+Project context for the coding agent. Read this before every task and follow it exactly.
+
+## What we are building
+
+Two Telegram bots on one shared engine, for Ethiopian women facing online abuse (BRUH-Enat Hackathon 2026, Track 03: Protecting Women Online).
+
+1. **Engine** — `engine.classify(text)` understands Amharic (Ge'ez script), Amharic written in Latin letters, and English; Afaan Oromoo detection is added later. It labels abuse type and severity and explains why, fully offline.
+2. **Gasha** (private bot for the woman) — disguised as a recipe bot ("Ye-Bet Migib"); a secret word opens the real menu. She forwards abusive messages; the bot replies with a **summary only** (never repeats the abuse), safety guidance by abuse type, an evidence PDF (only with consent), support buttons (EWLA 7711, Setaweet 6388), a silent one-tap check-in, a consented referral to a caseworker dashboard, and /exit to wipe the session.
+3. **Zebegna** (group moderation bot) — added to a Telegram group as admin. Runs `classify()` on every message; for harmful ones it alerts admins privately with Remove / Keep buttons, keeps evidence in memory, and offers a "Send support" one-time link that opens Gasha.
+4. **Caseworker dashboard** — built separately by the partner team (Next.js + Express). We only send it a JSON request (contract below). We provide a mock server for testing.
+
+## Hard rules
+
+1. **Synthetic data only.** Never collect, store or commit real survivor data. Public research datasets are allowed for training.
+2. **CPU only, local, free.** No paid APIs. No LLM API anywhere in the core path. The engine must work with Wi-Fi off.
+3. **Rules first, model second.** The engine must work with rules and word lists alone. The trained model is an optional extra signal.
+4. **No message text stored on disk.** Sessions live in memory. Evidence PDFs are built in memory, sent, then discarded.
+5. **Bots and tests call only `engine.classify(text)`.** Never import model internals elsewhere.
+6. **All user-facing text lives in `content/*.yaml`** (am, om, en). Never hard-code survivor-facing text.
+7. **Git is local only.** Commit after every working step with a clear message. Never add a remote, never push, never rewrite history.
+8. Run `pytest -q` after every change. Never leave failing tests.
+9. Build what the current prompt asks and nothing more. Today's job is working, tested parts; connecting them end to end happens on Dec 5.
+
+## Stack
+
+- Python 3.11, `python-telegram-bot` v21 (async, long polling)
+- `scikit-learn`, `joblib`, `pandas`, `datasets` (Hugging Face)
+- `reportlab` + Noto Sans Ethiopic font in `assets/fonts/`
+- `pyyaml`, `python-dotenv`, `httpx`, `cryptography`, `pytest`
+
+## Privacy notes for extra features
+
+- Exposure alert: store only a salted SHA-256 hash of an opted-in user's phone number, never the number.
+- Abuse timeline / escalation: computed only over the messages forwarded in one session; nothing kept between sessions.
+
+## Repo layout
+
+```
+gasha-leeswa/
+  AGENTS.md  README.md  STATUS.md  requirements.txt  .env.example  .gitignore
+  engine/
+    labels.py      # GBV types, severity rules (single source of truth)
+    normalize.py   # cleanup, Amharic look-alike letters, evasion tricks, emoji tokens
+    translit.py    # Latin ⇄ Ge'ez transliteration
+    rules.py       # phone numbers, blackmail, threats, word lists
+    lexicon/       # am.yaml, am_latn.yaml, en.yaml word lists (native-speaker reviewed)
+    model.py       # optional trained model loader
+    classify.py    # classify(text) -> dict (contract below)
+    explain.py     # explanation templates (am, om, en)
+  content/         # am.yaml, om.yaml, en.yaml: all bot text, guidance by abuse type
+  gasha/           # main.py, disguise.py, flows.py, report.py, referral.py
+  zebegna/         # main.py, moderation.py, alerts.py
+  shared/          # handoff codes Zebegna -> Gasha (in memory, one-time, 7-day expiry)
+  training/        # load_public.py, generate_gbv.py, train.py, evaluate.py
+  data/            # raw/ (gitignored), processed/, gbv/ (synthetic test set)
+  models/          # abuse.joblib, RESULTS.md
+  mock_dashboard/  # server.py: accepts and prints referral JSON
+  assets/fonts/    # NotoSansEthiopic-Regular.ttf
+  tests/
+```
+
+## Engine contract
+
+```python
+classify(text: str) -> {
+  "is_abusive": bool,
+  "gbv_types": list[str],   # subset of: threat, blackmail, doxxing, sexual_harassment, gendered_insult
+  "severity": "none" | "low" | "medium" | "high",
+  "confidence": "low" | "medium" | "high",
+  "reasons": list[str],     # rule ids, e.g. "phone_number", "money_plus_exposure", "model_score"
+  "explanation": {"am": str, "om": str, "en": str},
+  "lang": "am" | "am_latn" | "en" | "unknown",
+  "model_score": float | None,
+}
+```
+
+Severity: high if threat, blackmail or doxxing; medium if sexual_harassment, or abusive and gendered; low if abusive only; none otherwise. Confidence: high when rules fire (and the model agrees, if present), medium when only one signal fires, low otherwise.
+
+## Normalization notes
+
+- Amharic look-alike letters merged: ሀ/ሐ/ኀ → ሀ series; ሰ/ሠ → ሰ series; አ/ዐ → አ series; ጸ/ፀ → ጸ series (all 7 forms).
+- Ethiopic punctuation (። ፣ ፤ ፥ ፦) → standard; 3+ repeated letters → 2; strip zero-width characters.
+- Evasion: 0→o, 1→i, 3→e, 4→a, @→a, $→s (Latin text only).
+- Threat emoji (🔪 🗡️ 🔫 💣 ☠️) → token `<THREAT_EMOJI>`.
+- Latin-script Amharic → Ge'ez with a table generated from the Unicode fidel block (U+1200–U+137F): each row is a consonant; the 7 forms map to vowels (e/ä, u, i, a, ie/é, none/ə, o); digraphs sh, ch, ny, zh, ts, ph, kh, gn. Export the top 200 syllables to `data/translit_review.csv` for native-speaker review.
+- Language detection: mostly Ge'ez characters → am; Latin text matching the Amharic Latin lexicon → am_latn; otherwise en.
+
+## Referral contract (to the partner dashboard)
+
+```json
+POST {DASHBOARD_URL}/api/requests
+{"ref":"GSH-0042","need":"protection","urgency":"immediate",
+ "safe_contact":{"method":"telegram_message","window":"10:00-12:00"},
+ "abuse_summary":{"threat":3,"doxxing":1,"severity":"high"},
+ "evidence_shared":false,"consent":{"referral":true,"evidence":false},
+ "created_at":"2026-12-05T11:20:00+03:00"}
+```
+
+No names, phone numbers or message text unless evidence consent is true.
+
+## Environment
+
+`.env` (never committed): `GASHA_TOKEN`, `ZEBEGNA_TOKEN`, `SECRET_WORD`, `DASHBOARD_URL=http://localhost:8001`, `FERNET_KEY`.
