@@ -21,13 +21,24 @@ Edit `.env` and replace the placeholders:
 
 - `GASHA_TOKEN`: token for @QIMEMBot (from @BotFather)
 - `ZEBEGNA_TOKEN`: token for @Zebegna_guardBot
-- `SECRET_WORD`, `DASHBOARD_URL`, `FERNET_KEY`: used in later milestones
+- `SECRET_WORD`: the word that opens Gasha's real menu
+- `FERNET_KEY`: encrypts Zebegna's in-memory evidence. Make one with
+  `.venv/bin/python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`
+  (if it is missing, Zebegna uses a temporary key and logs a warning)
+- `DASHBOARD_URL`: used in a later milestone
 
 `.env` is git-ignored. Never commit it.
 
 ## Run the bots
 
-Each bot runs in the foreground with long polling. Stop it with Ctrl+C.
+Both bots in one process (they share the in-memory handoff codes):
+
+```bash
+.venv/bin/python -m run_all
+```
+
+Or each bot on its own. All run in the foreground with long polling; stop
+with Ctrl+C.
 
 ```bash
 .venv/bin/python -m gasha.main
@@ -38,7 +49,12 @@ Gasha looks like a recipe bot (`/start`, `/random`, `/clear`). Sending the
 `SECRET_WORD` from `.env` opens the real menu; forward messages to get a
 summary and safety guidance; `/clear` deletes the conversation. If a token or
 the secret word is missing, the bot exits with an error saying which variable
-to set. Zebegna still only replies `hello` to `/start`.
+to set.
+
+Zebegna: add it to a group as an admin (with the Delete Messages right). It
+checks every text message and caption and sends private alerts with Remove /
+Keep / Send support buttons to each admin who has pressed Start on the bot.
+Group commands: `/status`, `/report` (as a reply), `/settings` (admins), `/help`.
 
 ## Run tests
 

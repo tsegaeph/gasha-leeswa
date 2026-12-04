@@ -182,3 +182,95 @@ contacts: |-
   📞 Free support (call from a phone that feels safe):
   • EWLA — Ethiopian Women Lawyers Association, legal aid: 7711
   • Setaweet — women's support: 6388
+
+# ---------- Zebegna (@Zebegna_guardBot): group moderation ----------
+# Admin-facing text. Group lines are posted in both languages (am, then en).
+zebegna:
+  commands:
+    start: About Zebegna
+    help: How Zebegna works
+    status: Protection and rights in this group
+    report: Reply to a message to report it to the admins
+    settings: Alert level (admins only)
+  start_private: |-
+    🛡 Zebegna — a guard for women in your Telegram group.
+
+    I read the messages in groups where I am an admin and look for threats, blackmail, shared phone numbers or addresses, stalking, sexual harassment and insults aimed at women (Amharic, Amharic in Latin letters, English).
+
+    When a message looks harmful I never delete it myself. I send a private alert to each admin who has pressed Start here, with buttons: 🗑 Remove, ✅ Keep, 💜 Send support.
+
+    Admins: you have just pressed Start, so you will receive alerts. Every admin who wants alerts must press Start here once.
+    Safe messages are not stored. Flagged messages are kept encrypted in memory for 7 days for evidence, then deleted.
+
+    Add me to a group as an admin with the Delete Messages right. /help for commands.
+  start_group: "🛡 Zebegna is watching this group for online abuse against women. Admins: press Start on @Zebegna_guardBot in private to receive alerts. /help"
+  help: |-
+    🛡 Zebegna commands
+    /status — is protection on, and do I have the Delete Messages right?
+    /report — reply to a message with /report to send it to the admins for review.
+    /settings — admins only: alert for all flagged messages, medium and high, or high only.
+    /start — in private: start receiving alerts (admins).
+
+    I never delete anything on my own: admins decide with the buttons in the alert.
+  group_only: This command works in a group where I am a member.
+  admins_only: Only admins of this group can change the settings.
+  status: |-
+    🛡 Zebegna status
+    Protection: {protection}
+    Delete Messages right: {delete}
+    Alert level: {level}
+  protection_on: "On"
+  protection_off: Off (make me an admin so I can read the messages)
+  "yes": "Yes"
+  "no": No (admins cannot remove messages through me)
+  levels:
+    all: all flagged messages
+    medium: medium and high
+    high: high only
+  settings_prompt: "Alert level for this group (now: {level}):"
+  settings_saved: "✅ Alert level: {level}"
+  report_usage: Reply to the message you want to report with /report.
+  report_sent: ✅ Sent to the admins for review.
+  report_already: This message was already sent to the admins.
+  report_safe: No harmful content was detected. If you are still worried, talk to a group admin.
+  report_no_admin: The admins could not be reached privately yet.
+  group_notice: "A message was flagged for admin review. Admins: press Start on @Zebegna_guardBot to receive alerts."
+  confidence:
+    low: low
+    medium: medium
+    high: high
+  alert:
+    header: "⚠️ Zebegna alert — {group}"
+    possible: "🔎 Possible concern, please review"
+    reported: "📣 Reported by a group member with /report."
+    types: "Type: {types}"
+    severity: "Severity: {severity}"
+    confidence: "Confidence: {confidence}"
+    why: "Why: {explain}"
+    link: "Message: {link}"
+    no_link: "Message: no link (basic group); find it in the group."
+    remove_button: 🗑 Remove
+    keep_button: ✅ Keep
+    support_button: 💜 Send support
+  batch:
+    header: "⚠️ Zebegna — {n} more messages flagged in {group} within a minute:"
+    line: "{i}. {types} · {severity} · {confidence}{possible}"
+    possible: " · possible concern"
+    link: "   {link}"
+  reviewed:
+    removed: removed
+    kept: kept
+  button:
+    not_admin: Only admins of this group can use these buttons.
+    expired: This alert has expired (evidence is kept for 7 days and wiped on restart).
+    removed: 🗑 Removed by {name}.
+    kept: ✅ Kept (reviewed by {name}).
+    already: "Already reviewed: {status}."
+    no_right: "I could not delete it: I need the Delete Messages right. Group → Edit → Administrators → Zebegna → turn on Delete Messages, then press Remove again."
+    too_old: Telegram lets bots delete only messages less than 48 hours old. Please delete it by hand in the group.
+    gone: The message is no longer in the group.
+    failed: I could not delete it. Please delete it by hand in the group.
+    support: |-
+      💜 Forward this link privately to the woman who was targeted. It opens a private support bot (it looks like a recipe bot, for her safety). The link works once and expires in 7 days.
+
+      {link}

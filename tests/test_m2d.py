@@ -406,5 +406,6 @@ def test_both_bots_use_the_shared_builder():
     from zebegna import main as zebegna_main
 
     assert "application_builder(" in inspect.getsource(gasha_main.build_app)
-    assert "application_builder(" in inspect.getsource(zebegna_main.main)
-    assert "make_error_handler(" in inspect.getsource(zebegna_main.main)
+    assert "application_builder(" in inspect.getsource(zebegna_main.build_app)
+    assert "on_error" in inspect.getsource(zebegna_main.build_app)
+    assert "make_error_handler(" in inspect.getsource(zebegna_main)

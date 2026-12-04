@@ -24,6 +24,7 @@ from gasha.session import BATCH_WAIT, Session, SessionStore
 from shared.botutil import (application_builder, make_error_handler, require_secret,
                             require_token, with_retry)
 from shared.content import LANGS, text
+from shared.handoff import HandoffStore, default_store
 
 log = logging.getLogger("gasha")
 
@@ -32,6 +33,7 @@ DELETE_CHUNK = 100  # Telegram's limit for deleteMessages
 
 STORE = "store"
 SECRET = "secret"
+HANDOFF = "handoff"  # Zebegna -> Gasha codes (read on Dec 5)
 
 
 # ---------- helpers ----------
@@ -223,10 +225,14 @@ async def post_shutdown(app: Application) -> None:
         task.cancel()
 
 
-def build_app(token: str, secret: str) -> Application:
+ALLOWED_UPDATES = [Update.MESSAGE, Update.CALLBACK_QUERY]
+
+
+def build_app(token: str, secret: str, handoff: HandoffStore | None = None) -> Application:
     app = application_builder(token).post_init(post_init).post_shutdown(post_shutdown).build()
     app.bot_data[STORE] = SessionStore()
     app.bot_data[SECRET] = secret
+    app.bot_data[HANDOFF] = handoff if handoff is not None else default_store()
     private = filters.ChatType.PRIVATE
     app.add_handler(CommandHandler("start", cmd_start, filters=private))
     app.add_handler(CommandHandler("random", cmd_random, filters=private))
@@ -243,7 +249,7 @@ def main() -> None:
     secret = require_secret()
     app = build_app(token, secret)
     print("Gasha bot running (long polling). Press Ctrl+C to stop.")
-    app.run_polling(allowed_updates=[Update.MESSAGE, Update.CALLBACK_QUERY])
+    app.run_polling(allowed_updates=ALLOWED_UPDATES)
 
 
 if __name__ == "__main__":

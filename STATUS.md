@@ -166,6 +166,45 @@
   - `training.evaluate_gbv` writes the M2e and transformer sections too;
     `training.evaluate` keeps them. `tests/test_m2e.py`.
 
+- **M4** — Zebegna base (@Zebegna_guardBot, group moderation):
+  - `run_all.py` (`.venv/bin/python -m run_all`): Gasha and Zebegna as two
+    Applications (shared builder, our timeouts) in one asyncio loop, sharing
+    `shared.handoff.default_store()`; post_init/post_shutdown called as
+    run_polling would; Ctrl+C/SIGTERM stops both. `gasha.main` and
+    `zebegna.main` still run alone. Gasha keeps the store in
+    `bot_data["handoff"]` (reading codes is Dec 5 work).
+  - Groups: every text message and caption (also edits) →
+    `classify(text, context="zebegna")`. Safe or below-level messages: nothing
+    stored. Flagged: encrypted evidence (`zebegna/evidence.py`: Fernet with
+    `FERNET_KEY`, temporary key + warning if missing/invalid; text, sender id
+    and username, group, time, SHA-256, classify() result; 7-day expiry,
+    sweep every 10 min; in clear only group id, message id, created, status).
+  - Alerts (`zebegna/alerts.py`): private message to each human admin from
+    `get_chat_administrators`; admins who never pressed Start (Forbidden)
+    are skipped. Group, types, severity, confidence, engine explanation,
+    message link (t.me/c/… or t.me/<username>/…; none in basic groups); never
+    quotes the message. Confidence low or model-only → "Possible concern,
+    please review". Buttons 🗑 Remove / ✅ Keep / 💜 Send support, admins of
+    that group only (checked with get_chat_member on every press). No admin
+    reachable → one neutral line in the group, at most once an hour.
+    Never deletes automatically.
+  - Remove: checks the bot's Delete Messages right and the 48 h limit first
+    and explains either; "not found" → already gone. Keep → reviewed (Remove
+    still allowed afterwards). Send support → one-time code
+    (`shared/handoff.py`: `secrets.token_urlsafe`, single use, 7-day expiry)
+    and the link https://t.me/QIMEMBot?start=<code>.
+  - Rate limit (`zebegna/moderation.py`): one alert per message (also for
+    /report); more than 5 alerts per minute per group → the rest are sent
+    as one batch message after the minute (one button row per message).
+  - Commands set from code per scope (private: start, help; groups: help,
+    status, report; group admins: + settings), en + am. `/status`:
+    protection on = the bot is an admin; Delete Messages right; alert level.
+    `/report` (as a reply): classify and alert even if severity is low; says
+    when nothing harmful was found. `/settings` (admins, incl. anonymous):
+    all / medium and high / high only.
+  - All text in `content/{am,en}.yaml` under `zebegna:` (am is a draft).
+    `tests/test_zebegna.py`.
+
 Re-run: `python -m training.load_public && python -m training.train &&
 python -m training.train_gbv && python -m training.evaluate` (or only
 `python -m training.train_gbv && python -m training.evaluate_gbv` for the GBV part).
@@ -224,5 +263,13 @@ Roadmap: Afaan Oromoo and Tigrinya.
   forgets the session but does not delete the chat messages (only /clear
   does). The secret-word message stays in the chat until /clear.
   Non-text forwards (photo without caption, voice) are ignored.
-- Later milestones: check-in, consent, evidence PDF, referral, Zebegna,
-  handoff, mock dashboard.
+- Zebegna: alert levels, alert history and evidence live in memory and
+  are wiped on restart (admins keep the Start, it is Telegram's). After
+  Remove/Keep, other admins' copies of the alert are not updated (their
+  buttons answer "Already reviewed"). Basic groups have no message links.
+  The bot reads all messages only as an admin (or with privacy mode off in
+  @BotFather). /report reveals the reporter in the group (the reply is
+  visible). Non-text messages without a caption are not checked. Amharic
+  Zebegna text needs native-speaker review.
+- Later milestones: check-in, consent, evidence PDF, referral, Gasha reading
+  handoff codes (Dec 5), mock dashboard.
