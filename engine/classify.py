@@ -9,6 +9,9 @@ Order of decisions:
    sets a type when its top class is not "safe" with probability >= 0.6.
 3. If still not abusive, the abuse model alone flags at >= 0.7 (severity low,
    no GBV type).
+4. Model-only flags (no rule fired, only a model): severity stays "low" even
+   when the type model names a high type; Gasha calls it a "possible concern"
+   (engine.labels.model_only).
 
 Context-aware sensitivity, classify(text, context=...):
 - None (default): unchanged behaviour (type model at 0.6).
@@ -84,10 +87,12 @@ def classify_with(text: str, score: Scorer, type_proba: TypeScorer,
     if not is_abusive and not detection.exempt and labels.model_flags(model_score):
         is_abusive = True
         reasons.append("model_score")
+    # No rule fired, only a model: a possible concern, never above "low".
+    model_only = is_abusive and not detection.is_abusive
     return {
         "is_abusive": is_abusive,
         "gbv_types": gbv_types,
-        "severity": labels.severity(is_abusive, gbv_types),
+        "severity": "low" if model_only else labels.severity(is_abusive, gbv_types),
         "confidence": _confidence(detection, model_score, type_fired, context),
         "reasons": reasons,
         "explanation": explain(reasons),

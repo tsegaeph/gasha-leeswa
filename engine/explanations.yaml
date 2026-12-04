@@ -82,3 +82,15 @@ type_model:
 no_signal:
   am: የጥቃት ምልክት አልተገኘም።
   en: No signs of abuse were found.
+image_threat:
+  am: የግል ወይም የእርቃን ፎቶ/ቪዲዮ እንደሚለጥፍ ወይም እንደሚያሰራጭ ያስፈራራል።
+  en: It threatens to post or share intimate or private photos or videos.
+either_or_demand:
+  am: "\"ወይ ... ወይ ...\" በማለት ገንዘብ ወይም ሌላ ነገር እየጠየቀ ካልሆነ እንደሚያጋልጥ ያስፈራራል።"
+  en: It gives an "either ... or ..." choice between a demand and exposing private photos or information.
+unseen_private_plus_demand:
+  am: ቤተሰብ ወይም ሌሎች ያላዩትን የግል ነገር እንደሚያሳይ በመጠቆም ገንዘብ ወይም ሌላ ነገር ይጠይቃል።
+  en: It hints that private material others have not seen could be shown, and makes a demand.
+location_doxxing:
+  am: የአንዲትን ሴት መኖሪያ ወይም ያለችበትን ቦታ አጋልጦ ሌሎች እንዲያገኟት ይጋብዛል።
+  en: It reveals where a woman lives or stays and invites others to find or contact her.

@@ -24,6 +24,13 @@ Honesty:
 The section between the M2d markers in models/RESULTS.md is replaced (the
 rest of the file is left as it is); training.evaluate writes the same section
 when it regenerates the whole file.
+
+M2e (human-data fixes): a second section compares the M2d engine (commit
+0353112, models/team_before_m2e.csv, made the same way as the M2d BEFORE file)
+with the current engine, with the source=human rows first. A third section,
+"Type model: TF-IDF vs transformer", is rebuilt from
+models/gbv_transformer/gbv_cv_results.json (Kaggle, git-ignored) when that
+file is present; the transformer itself is never loaded.
 """
 
 from __future__ import annotations
@@ -44,6 +51,20 @@ TYPE_CV_CSV = MODELS / "gbv_types_cv.csv"
 TYPE_CV_JSON = MODELS / "gbv_types_cv.json"
 CONTEXTS = ("gasha", "zebegna")
 START, END = "<!-- M2d:start -->", "<!-- M2d:end -->"
+M2E_START, M2E_END = "<!-- M2e:start -->", "<!-- M2e:end -->"
+TF_START, TF_END = "<!-- M2e-transformer:start -->", "<!-- M2e-transformer:end -->"
+BEFORE_M2E_CSV = MODELS / "team_before_m2e.csv"
+BEFORE_M2E_COMMIT = "0353112"
+TRANSFORMER_DIR = MODELS / "gbv_transformer"
+TRANSFORMER_CV_JSON = TRANSFORMER_DIR / "gbv_cv_results.json"
+# Transformer CPU speed: not re-measured here (the transformer is never
+# loaded). Same base model (afro-xlmr-base) measured in M2c on this machine:
+# median of one-message calls, 16 logical CPUs, torch threads 8.
+TRANSFORMER_MS = 86.9
+HUMAN_SENTENCES = (
+    "I'll post your nudes in the group", "Wey birrun laki wey photown lilkekew",
+    "Mtnorew ezih new hiduna agignuat", "Seferua bezi bekul new yhew adrashawa",
+)
 
 SENTENCES = (
     "what are u wearing now", "send pictures", "are you alone? send a pic",
@@ -279,23 +300,203 @@ def section(team: pd.DataFrame | None = None) -> list[str]:
     return L
 
 
-def write(lines: list[str], path: Path = RESULTS_PATH) -> None:
-    """Replace the M2d section of RESULTS.md (append it if missing)."""
+def m2e_before(team: pd.DataFrame) -> dict[str, pd.Series] | None:
+    """Correctness of the M2d engine (BEFORE_M2E_CSV) per run, aligned to team."""
+    if not BEFORE_M2E_CSV.exists():
+        return None
+    b = team[["id", "type"]].merge(pd.read_csv(BEFORE_M2E_CSV, keep_default_na=False),
+                                   on="id", how="left")
+    out = {}
+    for ctx in CONTEXTS:
+        for kind in ("rules", "full"):
+            k = f"{ctx}_{kind}"
+            out[f"M2d {ctx} {kind}"] = pd.Series(
+                [type_ok(t, str(a) == "True", s.split(",") if s else [])
+                 for t, a, s in zip(b["type"], b[k + "_abusive"], b[k + "_types"])],
+                index=team.index)
+    return out
+
+
+def _acc_table(team: pd.DataFrame, cols: dict[str, pd.Series], rows: pd.Series) -> str:
+    t = team[rows]
+    g = t.groupby("type")
+    table = pd.DataFrame({"n": g.size(), **{k: g.apply(lambda x, c=c: c[x.index].mean())
+                                             for k, c in cols.items()}})
+    table.loc["ALL"] = [len(t), *(c[t.index].mean() for c in cols.values())]
+    return md_table(table.reset_index().rename(columns={"index": "type"}))
+
+
+def human_sentence_rows() -> pd.DataFrame:
+    from engine.classify import classify
+
+    rows = []
+    for s in HUMAN_SENTENCES:
+        for ctx in CONTEXTS:
+            r = classify(s, context=ctx)
+            rows.append({"sentence": s, "context": ctx, "types": ",".join(r["gbv_types"]) or "–",
+                         "severity": r["severity"], "confidence": r["confidence"],
+                         "reasons": ",".join(r["reasons"]) or "–"})
+    return pd.DataFrame(rows)
+
+
+def m2e_section(team: pd.DataFrame | None = None, ev: dict | None = None) -> list[str]:
+    """M2d engine vs current engine (M2e), source=human rows first."""
+    team = load_team() if team is None else team
+    ev = evaluate(team) if ev is None else ev
+    train = team["split"] == "train"
+    human = train & (team["source"] == "human")
+    safe = train & (team["type"] == "safe")
+    before = m2e_before(team) or {}
+    now = {f"M2e {k}": v["ok"].set_axis(team.index) for k, v in ev["runs"].items()}
+    cols = {**before, **now}
+    order = [f"{v} {c} {k}" for c in CONTEXTS for v in ("M2d", "M2e") for k in ("rules", "full")]
+    cols = {k: cols[k] for k in order if k in cols}
+
+    L = [M2E_START, "## M2e: human-data fixes", "",
+         "New rules (`engine/lexicon/patterns.yaml`, `engine/rules.py`): intimate/private image "
+         "threats without a condition (`image_threat`), Amharic \"either ... or ...\" "
+         "(`either_or_demand`), \"your family hasn't seen the private ones\" + money/demand "
+         "(`unseen_private_plus_demand`) → blackmail; her location + \"here it is\" or a call "
+         "to action (`location_doxxing`) → doxxing. Model-only flags (no rule fired) keep "
+         "severity low, and Gasha shows them as a \"possible concern\".", "",
+         f"M2d = engine at commit {BEFORE_M2E_COMMIT} (`models/team_before_m2e.csv`); M2e = "
+         "current engine. Same rows, same out-of-fold type model probabilities. **rules** = no "
+         "models; **full** = rules + abuse model + GBV type model. The new rules were written "
+         "from the source=human rows, so their numbers here are development numbers, not a "
+         "final test.", "",
+         f"### source=human rows (n={int(human.sum())}), type accuracy", "",
+         _acc_table(team, cols, human), "",
+         "### All split=train rows, type accuracy", "", _acc_table(team, cols, train), "",
+         f"### Safe false alarms (of {int(safe.sum())} safe rows)", ""]
+    fa = pd.DataFrame([{"run": k, "false alarms": int((~c[safe]).sum())}
+                       for k, c in cols.items()])
+    L += [md_table(fa), ""]
+    for ctx in CONTEXTS:
+        r = ev["runs"][f"{ctx} full"].set_axis(team.index)
+        flagged = r[safe & r["abusive"]]
+        model_only = flagged["reasons"].apply(
+            lambda s: bool(s) and set(s.split(",")) <= {"type_model", "model_score"})
+        how = ("Gasha says \"possible concern\"" if ctx == "gasha"
+               else "confidence low: admin review only")
+        L.append(f"- {ctx}: {len(flagged)} safe rows flagged by the full engine, "
+                 f"{int(model_only.sum())} of them by a model alone (severity low; {how}).")
+    L += ["", "### The exact human sentences (deployed models)", "",
+          md_table(human_sentence_rows()), "", M2E_END]
+    return L
+
+
+def transformer_section() -> list[str] | None:
+    """TF-IDF vs the Kaggle afro-xlmr GBV type model, from its CV results JSON."""
+    if not TRANSFORMER_CV_JSON.exists():
+        return None
+    import numpy as np
+
+    d = json.loads(TRANSFORMER_CV_JSON.read_text())
+    tf, tr = d["tfidf"], d["transformer"]
+    team = load_team().set_index("id")
+    ids = [i for i in d["ids"] if i in team.index]
+    rows = team.loc[ids]
+    pred = np.array(d["labels"])[np.argmax(np.array(d["transformer_oof_proba"])[
+        [d["ids"].index(i) for i in ids]], axis=1)]
+    human = (rows["source"] == "human").to_numpy()
+    tr_human = float((pred[human] == rows["type"].to_numpy()[human]).mean()) if human.any() else None
+    n_safe = int((rows["type"] == "safe").sum())
+    size_tr = sum(f.stat().st_size for f in TRANSFORMER_DIR.iterdir() if f.is_file()) / 1e6
+    size_tf = (MODELS / "gbv_types.joblib").stat().st_size / 1e6
+    tf_ms = _tfidf_type_ms(team)
+
+    def cell(v, digits=3):
+        if isinstance(v, str):
+            return v
+        return str(v) if isinstance(v, int) else f"{v:.{digits}f}"
+
+    def row(metric, a, b, digits=3):
+        return {"metric": metric, "TF-IDF": cell(a, digits), "transformer": cell(b, digits)}
+
+    out = [row("accuracy", tf["accuracy"], tr["accuracy"]),
+           row("macro-F1", tf["macro_f1"], tr["macro_f1"])]
+    out += [row(f"type: {t}", tf["per_type"][t], tr["per_type"][t]) for t in d["labels"]]
+    out += [row(f"language: {l}", tf["per_language"][l], tr["per_language"][l])
+            for l in tf["per_language"]]
+    out += [row(f"safe false alarms (of {n_safe})", tf["safe_false_alarms"],
+                tr["safe_false_alarms"]),
+            row("source=human rows accuracy", "–", tr_human),
+            row("size on disk (MB)", size_tf, size_tr, 1),
+            row("CPU ms / message", tf_ms, TRANSFORMER_MS, 1)]
+    L = [TF_START, "## Type model: TF-IDF vs transformer", "",
+         f"`models/gbv_transformer/`: `{d['model_name']}` fine-tuned on Kaggle as a "
+         f"{len(d['labels'])}-class GBV type model. Both models scored on the **same** "
+         f"{d['folds']}-fold CV split grouped by `{d['grouped_by']}` ({d['n_rows']} rows of "
+         "`data/gbv/team_messages.csv`), from `models/gbv_transformer/gbv_cv_results.json` "
+         "(per type and per language = share of rows with the right top class). "
+         "source=human: transformer out-of-fold predictions from the same JSON (it has no "
+         "per-row TF-IDF predictions on these folds). Size: model files on disk. Speed: TF-IDF "
+         "measured here (median of one-message `type_proba` calls); transformer = the same "
+         f"afro-xlmr-base measured in M2c ({TRANSFORMER_MS} ms), not re-measured: it is not "
+         "loaded.", "", md_table(pd.DataFrame(out)), "",
+         "**Decision: TF-IDF stays the default type model.** The transformer is lower on "
+         "accuracy and macro-F1, on Amharic in both scripts, and on blackmail, doxxing, "
+         "sexual harassment and stalking/control; it has the same safe false alarms, and is "
+         "~1,500× larger and over 100× slower on CPU. It wins only on English and threat. The "
+         "engine never loads it; `models/gbv_transformer/` is git-ignored.", "", TF_END]
+    return L
+
+
+def _tfidf_type_ms(team: pd.DataFrame) -> float:
+    import statistics
+    import time
+
+    from engine import model as engine_model
+    from engine.normalize import prepare
+
+    clean = [prepare(t).clean for t in team["text"].head(200)]
+    engine_model.type_proba(clean[0])  # load once
+    times = []
+    for c in clean:
+        t0 = time.perf_counter()
+        engine_model.type_proba(c)
+        times.append((time.perf_counter() - t0) * 1000)
+    return statistics.median(times)
+
+
+def write(lines: list[str], path: Path = RESULTS_PATH, start: str = START,
+          end: str = END) -> None:
+    """Replace the section between `start` and `end` in RESULTS.md (append it if missing)."""
     text = path.read_text(encoding="utf-8") if path.exists() else ""
     block = "\n".join(lines)
-    if START in text and END in text:
-        before, rest = text.split(START, 1)
-        after = rest.split(END, 1)[1]
+    if start in text and end in text:
+        before, rest = text.split(start, 1)
+        after = rest.split(end, 1)[1]
         text = before + block + after
     else:
         text = text.rstrip("\n") + "\n\n" + block + "\n"
     path.write_text(text, encoding="utf-8")
 
 
+def write_m2e(previous: str = "") -> list[str]:
+    """Write the M2e and transformer sections. Without the (git-ignored)
+    transformer JSON, the transformer table from `previous` (the old
+    RESULTS.md text) or the current file is kept."""
+    m2e = m2e_section()
+    write(m2e, start=M2E_START, end=M2E_END)
+    tf = transformer_section()
+    if tf is None:
+        old = previous or (RESULTS_PATH.read_text(encoding="utf-8")
+                           if RESULTS_PATH.exists() else "")
+        if TF_START in old and TF_END in old:
+            tf = [TF_START + old.split(TF_START, 1)[1].split(TF_END, 1)[0] + TF_END]
+    if tf:
+        write(tf, start=TF_START, end=TF_END)
+    return m2e + (tf or [])
+
+
 def main() -> int:
     lines = section()
     write(lines)
     print("\n".join(lines))
+    print("\n".join(write_m2e()))
+    if not TRANSFORMER_CV_JSON.exists():
+        print(f"\n{TRANSFORMER_CV_JSON.relative_to(ROOT)} missing: transformer table kept as is.")
     print(f"\nUpdated {RESULTS_PATH.relative_to(ROOT)}")
     return 0
 

@@ -116,6 +116,8 @@ summary:
   severity_line: "Highest severity: {severity}"
   why_header: "Why:"
   why_line: "• {name}: {explain}"
+  possible_line: "• Possible concern ({name}): {count}"
+  possible_why: "• Possible concern ({name}): no clear sign was found, but the wording is similar to such messages. You know your situation best."
 
 severity:
   none: none
@@ -133,7 +135,7 @@ types:
       - Take screenshots that show the sender and the date before you block.
   blackmail:
     name: Blackmail
-    explain: It demands something from you and threatens to share private photos or information.
+    explain: It threatens to share private photos or information, often to make you do or pay something.
     guidance:
       - Do not pay and do not send anything more. Paying usually brings more demands.
       - Keep the messages (screenshots with sender and date), then block and report the account.

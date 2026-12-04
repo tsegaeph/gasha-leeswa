@@ -50,7 +50,14 @@ _NEG_SUFFIX = fold_word("ም")
 @lru_cache(maxsize=1)
 def patterns() -> dict[str, re.Pattern]:
     """One compiled alternation per category (all scripts)."""
-    with open(SUBTLE_PATH, encoding="utf-8") as f:
+    return compile_pattern_file(SUBTLE_PATH)
+
+
+@lru_cache(maxsize=None)
+def compile_pattern_file(path: Path) -> dict[str, re.Pattern]:
+    """Load a YAML file of {category: {geez|latin|en: [regex, ...]}} and compile
+    one alternation per category (Ge'ez patterns get look-alike letters merged)."""
+    with open(path, encoding="utf-8") as f:
         data = yaml.safe_load(f) or {}
     out = {}
     for cat, by_script in data.items():

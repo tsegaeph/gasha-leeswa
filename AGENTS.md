@@ -78,7 +78,7 @@ classify(text: str, context: str | None = None) -> {
 }
 ```
 
-Severity: high if threat, blackmail or doxxing; medium if stalking_control (cyberstalking, controlling behaviour; high when combined with threat), sexual_harassment, or abusive and gendered; low if abusive only; none otherwise. Confidence: high when rules fire (and the model agrees, if present), medium when only one signal fires, low otherwise.
+Severity: high if threat, blackmail or doxxing; medium if stalking_control (cyberstalking, controlling behaviour; high when combined with threat), sexual_harassment, or abusive and gendered; low if abusive only; none otherwise. A model-only flag (no rule fired, only a model) stays low whatever its type, and Gasha shows it as a "possible concern", never as abuse. Confidence: high when rules fire (and the model agrees, if present), medium when only one signal fires, low otherwise.
 
 ### Context-aware sensitivity
 

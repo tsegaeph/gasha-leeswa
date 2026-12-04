@@ -214,7 +214,8 @@ def test_type_model_sets_type_when_no_rule_fires(fake_models):
     assert r["is_abusive"] is True
     assert r["gbv_types"] == ["sexual_harassment"]
     assert r["reasons"] == ["type_model"]
-    assert r["severity"] == "medium" and r["confidence"] == "medium"
+    # M2e: a model-only flag is a "possible concern": severity stays low.
+    assert r["severity"] == "low" and r["confidence"] == "medium"
     assert r["explanation"]["en"] and r["explanation"]["am"]
 
 

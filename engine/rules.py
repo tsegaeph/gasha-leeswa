@@ -7,6 +7,16 @@ Grammar-aware parts (Amharic):
 - blackmail: an exposure word plus a condition (ካል-/ካላ- "if you don't",
   Latin kal-/kala-, English "or", "unless", "if you don't") or a demand.
   Money and photos with no condition is NOT blackmail.
+- blackmail (M2e, patterns in engine/lexicon/patterns.yaml): a threat to
+  post/release intimate or private images needs no condition (image_threat);
+  Amharic "either ... or ..." (ወይ ... ወይ, wey ... wey) with money or a demand
+  and exposure (either_or_demand); "your family hasn't seen the private ones"
+  with money or a demand (unseen_private_plus_demand).
+- doxxing (M2e): her location (አድራሻዋ, seferua, mtnorew, her room) with
+  "here it is" (ይኸው, yhew) or a call to action (ሂዱ, agignuat, "call her"),
+  or a place (አድራሻ, dorm) with a call to action aimed at her
+  (location_doxxing). Not when it is the writer's own location or only a
+  support hotline.
 
 Subtle abuse (engine/subtle.py, M2d): photo requests aimed at her, "what are
 you wearing", stalking/control, indirect threats; negation ("I won't hurt
@@ -21,6 +31,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from engine import subtle
 from engine.labels import order_types
@@ -36,8 +47,12 @@ ABUSE_REASONS: dict[str, str | None] = {
     "threat_emoji": "threat",
     "exposure_plus_condition": "blackmail",
     "exposure_plus_demand": "blackmail",
+    "image_threat": "blackmail",
+    "either_or_demand": "blackmail",
+    "unseen_private_plus_demand": "blackmail",
     "phone_number": "doxxing",
     "doxxing_words": "doxxing",
+    "location_doxxing": "doxxing",
     "sexual_words": "sexual_harassment",
     "gendered_insult_words": "gendered_insult",
     "insult_words": None,
@@ -101,6 +116,14 @@ EN_THREAT_RE = re.compile(
     r"(?!\s+(?:up|a|an|some|the)\b)"
     r"|(?:break|burn|stab|slit|smash)\s+(?:your|ur)\b)"
     r"|\bwatch\s+(?:your|ur|yo)\s+back\b")
+
+# M2e regex patterns (image threats, either/or, location doxxing).
+PATTERNS_PATH = Path(__file__).resolve().parent / "lexicon" / "patterns.yaml"
+
+
+def _pat(category: str, clean: str) -> bool:
+    return bool(subtle.compile_pattern_file(PATTERNS_PATH)[category].search(clean))
+
 
 # Quoted text (a forwarded message) and a help question outside the quotes.
 QUOTE_RE = re.compile(r"[\"“”«»„]([^\"“”«»„]{3,})[\"“”«»„]")
@@ -220,6 +243,31 @@ def blackmail(view: TextView) -> str | None:
     return None
 
 
+def image_threat(view: TextView) -> str | None:
+    """A threat to post/release intimate or private images: blackmail even
+    without a condition ("I'll post your nudes in the group")."""
+    return "image_threat" if _pat("image_threat", view.clean) else None
+
+
+def _money_or_demand(view: TextView) -> bool:
+    return subtle.has("money", view.clean) or _pat("demand", view.clean)
+
+
+def either_or(view: TextView) -> str | None:
+    """"Either <money/demand> or <exposure>": ወይ ... ወይ ..., wey ... wey ..."""
+    if not _pat("either_or", view.clean) or not _money_or_demand(view):
+        return None
+    exposure = view.has("exposure_words") or _pat("image_threat", view.clean)
+    return "either_or_demand" if exposure else None
+
+
+def unseen_private(view: TextView) -> str | None:
+    """"Your family hasn't seen the private ones" + money or a demand."""
+    if _pat("unseen_private", view.clean) and _money_or_demand(view):
+        return "unseen_private_plus_demand"
+    return None
+
+
 def sexual_harassment(view: TextView) -> str | None:
     return "sexual_words" if view.has("sexual_harassment") else None
 
@@ -242,7 +290,20 @@ def doxxing(view: TextView, raw: str, other_abuse: bool) -> str | None:
         return "doxxing_words"
     if only_hotlines(raw) and not other_abuse:
         return "hotline_number"
+    if not own and location_doxxing(view, raw):
+        return "location_doxxing"
     return None
+
+
+def location_doxxing(view: TextView, raw: str) -> bool:
+    """Her location + "here it is" or a call to action, or a place + a call to
+    action aimed at her. Never the writer's own location or a hotline."""
+    c = view.clean
+    if _pat("own_location", c) or only_hotlines(raw):
+        return False
+    if _pat("her_location", c):
+        return _pat("here_is", c) or _pat("call_her", c) or _pat("go_there", c)
+    return _pat("place", c) and _pat("call_her", c)
 
 
 def reporting_context(view: TextView) -> bool:
@@ -251,6 +312,7 @@ def reporting_context(view: TextView) -> bool:
 
 
 CONTENT_RULES = (threat, threat_verb, threat_phrase, threat_emoji, blackmail,
+                 image_threat, either_or, unseen_private,
                  sexual_harassment, gendered_insult, insult)
 
 

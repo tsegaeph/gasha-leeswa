@@ -8,3 +8,4 @@ __pycache__/
 # regenerable training outputs / too large to commit
 models/candidates/
 models/transformer/
+models/gbv_transformer/

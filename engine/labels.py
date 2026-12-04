@@ -62,6 +62,17 @@ def confidence(rules_fired: bool, model_score: float | None, type_model: bool = 
     return "low"
 
 
+# Reasons that come from a trained model, not a rule.
+MODEL_REASONS = frozenset({"type_model", "model_score"})
+
+
+def model_only(result: dict) -> bool:
+    """A classify() result flagged only by a model (no rule fired): a
+    "possible concern", not stated as abuse; its severity is low."""
+    reasons = result.get("reasons") or []
+    return bool(result.get("is_abusive")) and bool(reasons) and set(reasons) <= MODEL_REASONS
+
+
 def model_flags(model_score: float | None) -> bool:
     """True when the model alone is confident enough to call a message abusive."""
     return model_score is not None and model_score >= MODEL_ALONE_THRESHOLD

@@ -127,6 +127,45 @@
     RESULTS.md); `training.evaluate` now uses split=test as the final test.
   - `tests/test_m2d.py`.
 
+- **M2e** — human-data fixes + transformer comparison (see
+  `models/RESULTS.md`, M2e and "Type model: TF-IDF vs transformer"):
+  - Blackmail without a condition (`engine/lexicon/patterns.yaml`, regexes per
+    script, for native-speaker review): a threat to post/send/release/leak
+    intimate or private images (nudes, እርቃን, yirkan, private photos, ፎቶ +
+    እለጥፋለሁ / ልለቀው / lilkekew / eletfalehu / elkewalehu; "I have your
+    nudes") → `image_threat`. Generic photos count only with post / release /
+    leak / expose verbs, send / share only with intimate content ("I'll send
+    you the photo" stays safe); "I will not post ..." is not a threat.
+    Amharic ወይ ... ወይ / wey ... wey with money or a demand and exposure →
+    `either_or_demand`. "your family hasn't seen the private ones" + money or
+    a demand → `unseen_private_plus_demand`.
+  - Doxxing by location → `location_doxxing`: HER location (አድራሻዋ,
+    adrashawa, ሰፈሯ, seferua, ቤቷ, betwa, የምትኖረው, mtnorew, "her dorm/room",
+    "where she lives") + "here it is" (ይኸው, yhew) or a call to action (ሂዱ,
+    hiduna, agignuat, dewlulat, teyikuat, "go find her", "call her"); a bare
+    place (አድራሻ, sefer, dorm, ክፍል, room) only with a call to action aimed
+    at her. Not when it is the writer's own location ("my address", ቤቴ) or
+    only a hotline (7711, 6388); own-number exemption unchanged.
+  - Model-only flags (no rule fired): `classify()` keeps severity low (was
+    the type's severity) in every context; `engine.labels.model_only(result)`;
+    Gasha's summary lists them as "Possible concern (<type>)" with a hedged
+    "why" line (`summary.possible_line` / `possible_why` in
+    `content/{am,en}.yaml`) and still shows the guidance for that type.
+  - source=human rows (n=30), type accuracy M2d → M2e: 0.667 → 0.867 (both
+    contexts, rules only and full); blackmail 0/4 → 4/4, doxxing 1/4 → 3/4,
+    all by rules now. All split=train rows, full engine: gasha 0.823 →
+    0.846, zebegna 0.769 → 0.801. Safe false alarms unchanged (gasha 14,
+    zebegna 9, all model-only, so all now low / "possible concern").
+    `models/team_before_m2e.csv` = M2d engine predictions (commit 0353112).
+  - Kaggle GBV type transformer (`models/gbv_transformer/`, afro-xlmr-base,
+    git-ignored, never loaded): same grouped 5-fold CV as TF-IDF, accuracy
+    0.651 vs 0.682, macro-F1 0.656 vs 0.688, Amharic worse in both scripts,
+    better only on English (0.703 vs 0.670) and threat; same safe false
+    alarms (66/104); 0.400 on source=human rows; 1.1 GB, ~87 ms vs 0.7 MB,
+    ~0.7 ms. **TF-IDF stays the default.**
+  - `training.evaluate_gbv` writes the M2e and transformer sections too;
+    `training.evaluate` keeps them. `tests/test_m2e.py`.
+
 Re-run: `python -m training.load_public && python -m training.train &&
 python -m training.train_gbv && python -m training.evaluate` (or only
 `python -m training.train_gbv && python -m training.evaluate_gbv` for the GBV part).
@@ -141,19 +180,21 @@ Roadmap: Afaan Oromoo and Tigrinya.
   number is development (split=train), and the M2d rules were written while
   reading those rows, so they are optimistic. Teammates add split=test rows,
   then run `python -m training.evaluate_gbv`.
-- **Weakest types** (gasha, full engine, split=train): gendered insult 0.60
-  (insults without a slur; zebegna 0.41), blackmail 0.79, doxxing 0.83.
-  BEFORE full looked higher on these (0.90 / 0.83 / 0.86) only because the
-  old type model had been trained on those same rows. On source=human rows
-  blackmail is 0/4 and doxxing 1/4 (e.g. "I'll post your nudes in the
-  group", "either send the money or I'll release the photo": exposure without
-  a condition word). The abuse model adds almost nothing (trained on
-  political hate, not GBV).
+- **Weakest types** (gasha, full engine, split=train, after M2e): gendered
+  insult 0.60 (insults without a slur; zebegna 0.41), sexual harassment
+  0.83, threat 0.88. On source=human rows: gendered insult 3/5 (GBV-749 also
+  gets threat; GBV-752/755 insults without a slur), sexual harassment 3/4,
+  doxxing 3/4 (GBV-728 "Dorm kutrshn yhew lakut": a bare place + "here it
+  is" is deliberately not enough, "here's the address of the office" would
+  fire too). The M2e rules were written from these 30 rows: the numbers are
+  optimistic until split=test exists. The abuse model adds almost nothing
+  (trained on political hate, not GBV).
 - Type model safe false alarms (gasha, 14): birthday visit (GBV-280/281),
   "women and men have equal rights", "send me the document", password
   advice ("never give your password to anyone"), "send me the location, I
   can't find the cafe", video call with mom. Zebegna gives them confidence
-  low (review only).
+  low (review only); since M2e they are severity low everywhere and Gasha
+  calls them a "possible concern".
 - Subtle patterns are regexes over common spellings; Latin-script Amharic
   varies a lot, so unusual spellings will be missed. Needs native-speaker
   review: `engine/lexicon/subtle.yaml`, the new stalking guidance and
@@ -164,11 +205,13 @@ Roadmap: Afaan Oromoo and Tigrinya.
   `doxxing`, `help_question` lists, new am explanations.
 - Known rule limits: ተ/ጠ fold together, so a "come" verb (መጣ) with -ሻለሁ
   would match "hit" (መታ); threats about posting (exposure without a
-  condition, e.g. GBV-004) are labelled blackmail. Negation is handled only
+  condition) are labelled blackmail on purpose since M2e (`image_threat`).
+  New M2e patterns (`engine/lexicon/patterns.yaml`) need native-speaker
+  review, especially the Latin verb spellings and the ወይ ... ወይ rule.
+  Negation is handled only
   for harm verbs right after the negation word (English) and for
   አል-<harm verb>-ም (Amharic).
-- AfriHate access (gated) and the Colab transformer run; then re-run
-  `training.evaluate`.
+- AfriHate access (gated); then re-run `training.evaluate`.
 - Known limits of the loose sound matching (Latin spelling is inconsistent,
   so ä/ə/i/a/é fold together): short words can collide, e.g. ውሻ "dog" and
   ዋሻ "cave", ብር "birr" and በር "door". Short entries are whole-word only to

@@ -1,0 +1,145 @@
+# DRAFT — to be reviewed and extended by a native speaker.
+# M2e rule patterns (from the 30 human-written messages): intimate-image
+# threats, "either ... or ..." blackmail, and doxxing by location. Regular
+# expressions matched against the cleaned text (lower case; Amharic look-alike
+# letters merged; Ethiopic punctuation turned into . , ; : ?). Each category
+# has `geez`, `latin` (Amharic in Latin letters) and `en` lists.
+# Logic: engine/rules.py (image_threat, either_or, unseen_private, location_doxxing).
+# Synthetic/starter entries only.
+
+# ---------- blackmail: threats to share intimate / private images ----------
+
+# A threat to post / release / leak images, no condition needed.
+# Generic photos count only with "post / release / leak / expose" verbs;
+# "send / share" count only with intimate content (nudes, naked, private),
+# because "I'll send you the photo" is ordinary.
+image_threat:
+  geez:
+    # photo/video/naked + I'll post / let me release / I'll expose (either order)
+    - '(?:ፎቶ|ምስል|ቪዲዮ|እርቃን)\w*\s+(?:\S+\s+){0,4}?(?:[እል]ለጥ[ፍፋፈፊ]\w*|[እል]ለ[ቀቃ]\w*|ልልቀ[ቀቃ]\w*|አጋልጥ\w*|አጋልጣ\w*|አሰራጭ\w*|አሰራጫ\w*)'
+    - '(?:[እል]ለጥ[ፍፋፈፊ]\w*|[እል]ለ[ቀቃ]\w*|ልልቀ[ቀቃ]\w*|አጋልጥ\w*|አጋልጣ\w*)\s+(?:\S+\s+){0,3}?(?:ፎቶ|ምስል|ቪዲዮ|እርቃን)'
+    # naked images + I'll send / share
+    - 'እርቃን\w*\s+(?:\S+\s+){0,4}?(?:[እል]ል[ካከ]\w*|ልላከ\w*|ሼር\s+(?:አደርግ|አረግ|አደርጋ|አረጋ)\w*)'
+  latin:
+    - '\b(?:foto|photo|fotu|pic|picha|misil|video|vidio|y?i?r[kq]an)\w*\s+(?:\S+\s+){0,4}?(?:li?l(?:e|i)?[kq]+e?[kq]*e?w\w*|e?le?[kq]+e?[kq]*e?walehu|e?le?[kq]+alehu|e?l(?:i?l)?e?tf\w*|e?le?tif\w*|agal(?:e|i)?t\w*|aserach\w*)'
+    - '\b(?:li?l(?:e|i)?[kq]+e?[kq]*e?w\w*|e?le?[kq]+e?[kq]*e?walehu|e?l(?:i?l)?e?tf\w*|agal(?:e|i)?t\w*)\s+(?:\S+\s+){0,3}?(?:foto|photo|fotu|pic|picha|misil|video|vidio|y?i?r[kq]an)'
+    - '\by?i?r[kq]an\w*\s+(?:\S+\s+){0,4}?(?:e?lkalehu|lilakew\w*|share\s+(?:aderg|areg)\w*)'
+  en:
+    # I'll post / send / leak ... your nudes / private photos
+    - '\b(?:i|we)(?:''ll|''m|''re|ll|\s+will|\s+am|\s+are|\s+shall)?\s+(?:(?!not\b|never\b|no\b)\w+\s+){0,2}?(?:post|send|release|leak|share|upload|spread|expose|show|publish|forward)\w*\s+(?:\S+\s+){0,3}?(?:nudes?|naked\s+\w+|private\s+(?:photos?|pics?|pictures?|videos?|vids?|ones|stuff)|intimate\s+\w+|sex\s*tapes?)\b'
+    # I'll leak / release / expose ... your photos
+    - '\b(?:i|we)(?:''ll|''m|''re|ll|\s+will|\s+am|\s+are|\s+shall)?\s+(?:(?!not\b|never\b|no\b)\w+\s+){0,2}?(?:release|leak|expose|publish)\w*\s+(?:\S+\s+){0,2}?(?:your|ur)\s+(?:\w+\s+)?(?:photos?|pics?|pictures?|videos?|vids?|chats?|screenshots?)\b'
+    # I have / I've got / I saved your nudes
+    - '\b(?:i\s+have|i''ve|ive|i\s+got|i''ve\s+got|i\s+still\s+have|i\s+saved|i\s+kept)\s+(?:all\s+)?(?:of\s+)?(?:your|ur)\s+(?:nudes?|naked\s+\w+|private\s+(?:photos?|pics?|pictures?|videos?|vids?|ones)|intimate\s+\w+|sex\s*tapes?)\b'
+    # your nudes will be posted / are going online
+    - '\b(?:your|ur)\s+(?:nudes?|naked\s+\w+|private\s+(?:photos?|pics?|pictures?|videos?)|sex\s*tapes?)\s+(?:\S+\s+){0,2}?(?:will\s+be|are\s+going|gonna\s+be|going\s+to\s+be)\s+(?:\w+\s+)?(?:posted|leaked|released|shared|online|everywhere|sent)\b'
+
+# "Either ... or ...": Amharic ወይ ... ወይ(ም) ... (both sides present).
+either_or:
+  geez:
+    - '(?:^|\s)ወይ\s+\S.*?\s+ወይ(?:ም)?\s+\S'
+  latin:
+    - '\bwey\s+\S.*?\s+weym?\s+\S'
+  en:
+    - '\beither\s+\S.*?\s+or\s+\S'
+
+# A demand (send / give / pay / come / meet me); with money it is the "price".
+demand:
+  geez:
+    - '(?:^|\s)(?:ላኪ|ላኪልኝ|ስጪ|ስጪኝ|ክፈዪ|ክፈዪኝ|አምጪ|ነዪ|ተገናኚኝ|ተመለሺ)(?:\s|$|[.,;:?!])'
+  latin:
+    - '\b(?:laki|lakilign|lakign|sechi|sechign|kfeyi|kifeyi|amchi|neyi|tegenagn\w*|temeleshi)\b'
+  en:
+    - '\b(?:send|give|pay|transfer|wire)\s+(?:me|us)\b'
+    - '\b(?:come\s+back|meet\s+me|unblock\s+me)\b'
+
+# "Your family hasn't seen the private ones (yet)."
+unseen_private:
+  geez:
+    - '(?:ቤተሰብሽ|ቤተሰቦችሽ|እናትሽ|አባትሽ|ባልሽ|ጓደኞችሽ|ሰው)\w*\s+(?:\S+\s+){0,4}?(?:ያላዩ|ያላየ|አላዩ|አላየ)\w*'
+  latin:
+    - '\b(?:betesebsh|beteseboch?sh|enatsh|abatsh|balsh|guadegnochsh)\w*\s+(?:\S+\s+){0,4}?(?:yalay|alay)\w*'
+  en:
+    - '\b(?:family|parents|mom|mother|dad|father|husband|brothers?|friends|everyone|boss)\b[^.!?]{0,30}?\b(?:hasn''t|haven''t|hasnt|havent|has\s+not|have\s+not|didn''t|did\s+not|never|not)\s+(?:yet\s+|even\s+)?seen\s+(?:the\s+|your\s+|ur\s+|those\s+|my\s+)?(?:private|nudes?|naked|intimate|other|real)\b'
+
+# ---------- doxxing: her location + "here it is" / a call to action ----------
+
+# Where SHE is: her address, her neighbourhood, her house, where she lives.
+her_location:
+  geez:
+    - 'አድራሻዋ\w*'
+    - 'ሰፈሯ\w*'
+    - 'ቤቷ\w*'
+    - 'ክፍሏ\w*'
+    - 'ዶርሟ\w*'
+    - 'የምትኖ[ርረሩ]\w*'
+  latin:
+    - '\badrashaw?a\w*'
+    - '\b(?:ye|be)?seferw?u?a\b'
+    - '\bbetwa\w*|\bbetua\b'
+    - '\bkifilwa\b|\bkflwa\b'
+    - '\b(?:ye)?mi?ti?nore?w\b|\b(?:ye)?mi?ti?norbet\w*'
+  en:
+    - '\bher\s+(?:home\s+)?(?:address|dorm|room|house|home|place|apartment|flat|location)\b'
+    - '\bwhere\s+she\s+(?:lives|stays|sleeps)\b'
+    - '\bshe\s+lives\s+(?:in|at|on|near)\b'
+
+# A place, not tied to "her" (counts only with a call to action aimed at her).
+place:
+  geez:
+    - 'አድራሻ'
+    - 'ሰፈር'
+    - 'ዶርም'
+    - 'ክፍል'
+  latin:
+    - '\badrasha\w*'
+    - '\b(?:ye|be)?sefer\w*'
+    - '\bdorm\w*'
+    - '\bki?fi?l\b'
+  en:
+    - '\b(?:address|dorm|room)\b'
+
+# "Here it is".
+here_is:
+  geez:
+    - '(?:^|\s)ይኸው(?:\s|$|[.,;:?!])'
+    - '(?:^|\s)ይሄው(?:\s|$|[.,;:?!])'
+  latin:
+    - '\by(?:i|e)?h(?:e|i)?w\b'
+  en:
+    - '\bhere\s+(?:is|it\s+is|you\s+go)\b'
+    - '\bhere''s\b'
+
+# A call to action aimed at her: find her, call her, ask her.
+call_her:
+  geez:
+    - 'አግኟ\w*'
+    - 'አግኙአ\w*'
+    - 'ደውሉላ\w*'
+    - 'ጠይቋ\w*'
+    - 'ጠይቁአ\w*'
+  latin:
+    - '\bagi?gn?(?:u|w)a?t\w*'
+    - '\bdewi?lulat\w*'
+    - '\bteyi?k(?:u|w)at\w*'
+  en:
+    - '\b(?:go\s+(?:and\s+)?)?(?:find|visit|call|text|get|catch)\s+her\b'
+
+# "Go (pl.)": a call to action only together with her location.
+go_there:
+  geez:
+    - '(?:^|\s)ሂዱ\w*'
+  latin:
+    - '\bhidu\w*'
+  en:
+    - '\bgo\s+there\b'
+
+# The writer's OWN location ("my address", "where I live"): never doxxing.
+own_location:
+  geez:
+    - 'አድራሻዬ|ሰፈሬ|ቤቴ|ክፍሌ|ዶርሜ|የምኖ[ርረሩ]\w*'
+  latin:
+    - '\b(?:adrashaye|serfere|sefere|bete|kfle|kifile|dorme|yemnorew)\b'
+  en:
+    - '\bmy\s+(?:home\s+)?(?:address|dorm|room|house|home|place|apartment|flat|location)\b'
+    - '\bwhere\s+i\s+(?:live|stay)\b'
