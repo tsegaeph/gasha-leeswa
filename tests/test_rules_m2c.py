@@ -236,7 +236,8 @@ def test_real_type_model_gives_probabilities():
     if not model.TYPE_MODEL_PATH.exists():
         pytest.skip("models/gbv_types.joblib not trained")
     probs = model.type_proba("anchi sharmuta")
-    assert set(probs) == {"safe", "threat", "blackmail", "doxxing", "sexual_harassment",
-                          "gendered_insult"}
+    from engine.labels import GBV_TYPES
+
+    assert set(probs) == {"safe", *GBV_TYPES}
     assert abs(sum(probs.values()) - 1) < 1e-6
     assert model.type_proba("   ") is None

@@ -9,6 +9,7 @@ and dropped, never logged or written to disk. The secret word is never logged.
 from __future__ import annotations
 
 import asyncio
+import functools
 import logging
 
 from telegram import (BotCommand, InlineKeyboardButton, InlineKeyboardMarkup,
@@ -20,7 +21,8 @@ from telegram.ext import (Application, CallbackQueryHandler, CommandHandler,
 from engine.classify import classify
 from gasha import disguise, flows
 from gasha.session import BATCH_WAIT, Session, SessionStore
-from shared.botutil import require_secret, require_token
+from shared.botutil import (application_builder, make_error_handler, require_secret,
+                            require_token, with_retry)
 from shared.content import LANGS, text
 
 log = logging.getLogger("gasha")
@@ -61,7 +63,7 @@ def done_keyboard(lang: str) -> InlineKeyboardMarkup:
 
 async def send(context: ContextTypes.DEFAULT_TYPE, s: Session, body: str, **kw) -> Message:
     """Send a message and track its id for /clear."""
-    msg = await context.bot.send_message(s.chat_id, body, **kw)
+    msg = await with_retry(context.bot.send_message, s.chat_id, body, log=log, **kw)
     s.track(msg.message_id)
     if _store(context).peek(s.chat_id) is not s:  # wiped (/clear) while sending
         await delete_all(context, s.chat_id, [msg.message_id])
@@ -102,7 +104,8 @@ async def cmd_clear(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     ids = list(s.message_ids)
     store.wipe(chat_id)
     await delete_all(context, chat_id, ids)
-    await context.bot.send_message(chat_id, disguise.random_recipe(lang) + "\n\n" + text("cleared", lang))
+    await with_retry(context.bot.send_message, chat_id,
+                     disguise.random_recipe(lang) + "\n\n" + text("cleared", lang), log=log)
 
 
 # ---------- messages ----------
@@ -131,7 +134,8 @@ async def on_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
     # COLLECT: classify now, keep only the result, never the text.
     if not body:
         return  # sticker / photo without caption: nothing to analyse
-    result = await asyncio.to_thread(classify, body)
+    # context="gasha": she forwarded it, so it was unwanted (sensitive mode).
+    result = await asyncio.to_thread(functools.partial(classify, body, context="gasha"))
     if store.peek(s.chat_id) is not s:
         return  # wiped meanwhile
     s.add_result(result)
@@ -180,7 +184,7 @@ async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     elif data.startswith("lang:") and data[5:] in LANGS and s.unlocked:
         await q.answer()
         s.lang, s.intro_seen = data[5:], True
-        await q.edit_message_text(text("menu", s.lang))
+        await with_retry(q.edit_message_text, text("menu", s.lang), log=log)
     elif data == "done" and s.unlocked:
         if not s.pending:
             await q.answer(text("nothing_pending", lang))
@@ -192,9 +196,9 @@ async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         await q.answer()
 
 
-async def on_error(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
-    # Log the error type only: never the update (it may contain her messages).
-    log.error("handler error: %s", type(context.error).__name__)
+# TimedOut/NetworkError -> one-line WARNING, anything else ERROR; error type only,
+# never the update (it may contain her messages).
+on_error = make_error_handler(log)
 
 
 # ---------- lifecycle ----------
@@ -203,7 +207,7 @@ async def post_init(app: Application) -> None:
     for lang in LANGS:
         cmds = [BotCommand(c, d) for c, d in disguise.commands(lang)]
         await app.bot.set_my_commands(cmds, language_code=None if lang == "en" else lang)
-    await asyncio.to_thread(classify, "warm up")  # load word lists / model once
+    await asyncio.to_thread(classify, "warm up", context="gasha")  # load word lists / model once
 
     async def sweep() -> None:
         while True:
@@ -220,8 +224,7 @@ async def post_shutdown(app: Application) -> None:
 
 
 def build_app(token: str, secret: str) -> Application:
-    app = (Application.builder().token(token)
-           .post_init(post_init).post_shutdown(post_shutdown).build())
+    app = application_builder(token).post_init(post_init).post_shutdown(post_shutdown).build()
     app.bot_data[STORE] = SessionStore()
     app.bot_data[SECRET] = secret
     private = filters.ChatType.PRIVATE

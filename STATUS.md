@@ -83,8 +83,53 @@
     + am). Errors are logged by type only, never with the update.
   - `tests/test_gasha.py`.
 
+- **M2d** — subtle GBV, stalking/control, context-aware sensitivity, human
+  data (see `models/RESULTS.md`, M2d section):
+  - Slow connections: both bots use `shared.botutil.application_builder`
+    (connect/read/write/pool 30 s, getUpdates read 60 s); sends go through
+    `with_retry` (TimedOut/NetworkError/RetryAfter, 3 attempts, backoff 1 s,
+    2 s; BadRequest is never retried); `make_error_handler` logs network
+    errors as a one-line WARNING, anything else as ERROR (error type only).
+  - New GBV type `stalking_control` (medium; high with a threat), with
+    explanations and Gasha guidance (location sharing, logged-in devices,
+    passwords, someone you trust, evidence, EWLA 7711) in am + en.
+  - `engine/subtle.py` + `engine/lexicon/subtle.yaml` (regexes per script,
+    for native-speaker review): photo/video/camera requests aimed at her
+    (-ሽ, anchi, you, or alone / at night / in bed / no one will see), "what
+    are you wearing", visit/call + alone; stalking/control (following,
+    location, neighbourhood, password, phone, "who are you talking to",
+    "you can't escape me", changed number); presence ("I'm outside your
+    house", "waiting for you", "I saw you") unless friendly ("let's go",
+    "late for work", "give me the key", 🚗); indirect threats ("you'll
+    regret", "last warning", መጨረሻሽ አያምርም, "I'll ruin your life") unless
+    playful (😂, "regret missing this concert"). Safe event words (wedding,
+    ሰርግ, serg, party, meeting) cancel photo / wearing matches. Negation
+    ("I won't hurt you", አልጎዳሽም, algodashim) → safe `negated_threat`. A
+    cancelled match → safe `safe_context`: no model can override either.
+    "I know where you live" moved from threat to stalking/control.
+    Lexicon: እገልሻለሁ (ገል), እርቃን/irkan, "cut your throat".
+  - `classify(text, context=None|"gasha"|"zebegna")`: gasha = sensitive
+    (bare photo requests count, type model ≥ 0.45); zebegna = cautious
+    (subtle-only or model-only flags → confidence low, admin review only;
+    type model ≥ 0.6); default unchanged. Gasha calls `context="gasha"`.
+    Documented in AGENTS.md.
+  - Data: 553 rows, `group` (translations) and `split` columns; everything is
+    split=train for now. Type model retrained on split=train, all sources
+    (incl. source=human / human_translated), 8 classes, GroupKFold(5) on
+    `group`: accuracy 0.694 overall, **0.567 on source=human rows**
+    (stalking_control 0.40, safe 0.43 are its weakest classes).
+  - Engine type accuracy on split=train (BEFORE = commit 89be8f1 → AFTER):
+    rules only 0.447 → 0.725 (gasha) / 0.709 (zebegna); full engine 0.702 →
+    0.823 (gasha) / 0.769 (zebegna). source=human rows 0.333 → 0.667 (both
+    contexts). Safe false alarms: gasha 14/104, zebegna 9/104 (all 9 with
+    confidence low), all from the type model alone.
+  - `training/evaluate_gbv.py` (fast, rewrites only the M2d section of
+    RESULTS.md); `training.evaluate` now uses split=test as the final test.
+  - `tests/test_m2d.py`.
+
 Re-run: `python -m training.load_public && python -m training.train &&
-python -m training.train_gbv && python -m training.evaluate`.
+python -m training.train_gbv && python -m training.evaluate` (or only
+`python -m training.train_gbv && python -m training.evaluate_gbv` for the GBV part).
 
 ## Left / open
 
@@ -92,21 +137,36 @@ Roadmap: Afaan Oromoo and Tigrinya.
 
 - Native-speaker review: `engine/lexicon/*.yaml`, `engine/explanations.yaml`
   (am sentences unchecked), `data/translit_review.csv` (review in progress).
-- **Weakest types** on the team messages (full engine, CV): threat 45%,
-  gendered insult 43%, sexual harassment 59%. Misses are mostly indirect
-  threats ("you will regret it", "you won't be safe") and insults without a
-  slur. The abuse model adds almost nothing (team AUC 0.58 TF-IDF, 0.64
-  transformer): it was trained on political hate, not GBV.
-- The GBV type model is trained on 318 AI-written, partly parallel rows: real
-  messages will score lower. 2 safe false alarms remain (GBV-281, GBV-293).
+- **No split=test rows yet**: there is no final test number. Every M2d
+  number is development (split=train), and the M2d rules were written while
+  reading those rows, so they are optimistic. Teammates add split=test rows,
+  then run `python -m training.evaluate_gbv`.
+- **Weakest types** (gasha, full engine, split=train): gendered insult 0.60
+  (insults without a slur; zebegna 0.41), blackmail 0.79, doxxing 0.83.
+  BEFORE full looked higher on these (0.90 / 0.83 / 0.86) only because the
+  old type model had been trained on those same rows. On source=human rows
+  blackmail is 0/4 and doxxing 1/4 (e.g. "I'll post your nudes in the
+  group", "either send the money or I'll release the photo": exposure without
+  a condition word). The abuse model adds almost nothing (trained on
+  political hate, not GBV).
+- Type model safe false alarms (gasha, 14): birthday visit (GBV-280/281),
+  "women and men have equal rights", "send me the document", password
+  advice ("never give your password to anyone"), "send me the location, I
+  can't find the cafe", video call with mom. Zebegna gives them confidence
+  low (review only).
+- Subtle patterns are regexes over common spellings; Latin-script Amharic
+  varies a lot, so unusual spellings will be missed. Needs native-speaker
+  review: `engine/lexicon/subtle.yaml`, the new stalking guidance and
+  explanations (am).
+- Retry: a timed-out send may already have been delivered, so a retry can
+  send a duplicate message.
 - Native-speaker review needed: `harm_verbs`, `blackmail_condition`,
   `doxxing`, `help_question` lists, new am explanations.
 - Known rule limits: ተ/ጠ fold together, so a "come" verb (መጣ) with -ሻለሁ
-  would match "hit" (መታ); the English word list ignores negation ("I will
-  not hurt you" still matches `hurt you`); threats about posting
-  (exposure without a condition, e.g. GBV-004) are labelled blackmail.
-- No `source=human` rows in `data/gbv/team_messages.csv` yet: the final test
-  has not been run.
+  would match "hit" (መታ); threats about posting (exposure without a
+  condition, e.g. GBV-004) are labelled blackmail. Negation is handled only
+  for harm verbs right after the negation word (English) and for
+  አል-<harm verb>-ም (Amharic).
 - AfriHate access (gated) and the Colab transformer run; then re-run
   `training.evaluate`.
 - Known limits of the loose sound matching (Latin spelling is inconsistent,

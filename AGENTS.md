@@ -45,7 +45,8 @@ gasha-leeswa/
     normalize.py   # cleanup, Amharic look-alike letters, evasion tricks, emoji tokens
     translit.py    # Latin ⇄ Ge'ez transliteration
     rules.py       # phone numbers, blackmail, threats, word lists
-    lexicon/       # am.yaml, am_latn.yaml, en.yaml word lists (native-speaker reviewed)
+    subtle.py      # subtle GBV: photo requests, stalking/control, indirect threats, negation
+    lexicon/       # am.yaml, am_latn.yaml, en.yaml word lists; subtle.yaml patterns (native-speaker reviewed)
     model.py       # optional trained model loader
     classify.py    # classify(text) -> dict (contract below)
     explain.py     # explanation templates (am, en)
@@ -64,9 +65,10 @@ gasha-leeswa/
 ## Engine contract
 
 ```python
-classify(text: str) -> {
+classify(text: str, context: str | None = None) -> {
   "is_abusive": bool,
-  "gbv_types": list[str],   # subset of: threat, blackmail, doxxing, sexual_harassment, gendered_insult
+  "gbv_types": list[str],   # subset of: threat, blackmail, doxxing, stalking_control,
+                            #            sexual_harassment, gendered_insult
   "severity": "none" | "low" | "medium" | "high",
   "confidence": "low" | "medium" | "high",
   "reasons": list[str],     # rule ids, e.g. "phone_number", "money_plus_exposure", "model_score"
@@ -76,7 +78,19 @@ classify(text: str) -> {
 }
 ```
 
-Severity: high if threat, blackmail or doxxing; medium if sexual_harassment, or abusive and gendered; low if abusive only; none otherwise. Confidence: high when rules fire (and the model agrees, if present), medium when only one signal fires, low otherwise.
+Severity: high if threat, blackmail or doxxing; medium if stalking_control (cyberstalking, controlling behaviour; high when combined with threat), sexual_harassment, or abusive and gendered; low if abusive only; none otherwise. Confidence: high when rules fire (and the model agrees, if present), medium when only one signal fires, low otherwise.
+
+### Context-aware sensitivity
+
+`classify(text, context=...)`; the same rules run everywhere, the context sets how sensitive the result is:
+
+| context | when | behaviour |
+|---|---|---|
+| `None` (default) | tests, CLI, anything else | unchanged: type model threshold 0.6; subtle-only matches get confidence medium |
+| `"gasha"` (sensitive) | Gasha. She forwarded the message, so it was unwanted | subtle requests and stalking/control count (confidence medium); a photo request counts even without "you"; type model threshold 0.45 |
+| `"zebegna"` (cautious) | Zebegna. Public group, avoid false accusations | only clear cases trigger: when every abuse reason is subtle, or a model alone flagged the message, confidence is low (admin review, never automatic action); type model threshold 0.6 |
+
+Subtle reasons (`engine/subtle.py`, patterns in `engine/lexicon/subtle.yaml`): photo/video/camera requests aimed at her, "what are you wearing", stalking/control, indirect threats ("you'll regret this"). Negation ("I won't hurt you", አልጎዳሽም) and safe readings (wedding photos, "I'm outside, let's go 🚗", "regret missing this concert 😂") are safe exemptions that no model can override. Gasha must call `classify(text, context="gasha")`; Zebegna must call `context="zebegna"`.
 
 ## Normalization notes
 

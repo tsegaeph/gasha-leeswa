@@ -19,10 +19,11 @@ threat:
   - እመታሻለሁ        # I will hit you (f)
   - አጠፋሻለሁ        # I will destroy you (f)
   - አሲድ           # acid
-  - የት እንደምትኖሪ አውቃለሁ   # I know where you (f) live
+  - አንገትሽን ቆርጬ    # (I'll) cut your (f) throat
 
 sexual_harassment:
   - ራቁት           # naked
+  - እርቃን          # naked
   - ጡትሽ           # your (f) breasts
   - ቂጥሽ           # your (f) butt
   - ወሲብ           # sex
@@ -81,6 +82,7 @@ harm_verbs:            # verb stems for "I will <harm> you (f)": እ-<stem>-ሻ�
                        # (engine/rules.py). Whole stems only.
   - መታ            # hit
   - ገደል           # kill
+  - ገል            # kill (spoken form: እገልሻለሁ)
   - ሰበር           # break
   - ጎዳ            # hurt
   - ቀጣ            # punish

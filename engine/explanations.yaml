@@ -40,6 +40,33 @@ gendered_insult_words:
 insult_words:
   am: የስድብ ቃላት ይዟል።
   en: It contains insulting words.
+photo_request:
+  am: ፎቶ፣ ቪዲዮ ወይም ካሜራ እንድታሳይ ይጠይቃል፤ ጥያቄው በቀጥታ እሷን ወይም ብቻዋን መሆኗን ያነጣጥራል።
+  en: It asks her for photos, video or her camera, aimed at her or at when she is alone.
+photo_request_bare:
+  am: ፎቶ ወይም ቪዲዮ ይጠይቃል፤ መልዕክቱ ያልተፈለገ ስለሆነ (ተልኮልሽ ያስተላለፍሽው) እንደ ትንኮሳ ይቆጠራል።
+  en: It asks for photos or video; because the message was unwanted (she forwarded it), this counts as harassment.
+private_request:
+  am: ብቻዋን ስትሆን ወይም በግል ቦታ ለመገናኘት ወይም ለመደወል ይጠይቃል።
+  en: It asks to visit or call her when she is alone or in a private setting.
+wearing_question:
+  am: ምን እንደለበሰች በመጠየቅ ጾታዊ ትኩረት ይሰጣል።
+  en: It asks what she is wearing, which is a common form of sexual harassment.
+stalking_words:
+  am: እሷን መከታተል ወይም መቆጣጠር ያሳያል (የት እንዳለች፣ ከማን ጋር እንደምታወራ፣ ስልኳ ወይም የይለፍ ቃሏ)።
+  en: It shows stalking or control (where she is, who she talks to, her phone or passwords).
+stalking_presence:
+  am: ከቤቷ ውጪ መሆኑን፣ እየጠበቃት መሆኑን ወይም እንዳያት ይነግራታል።
+  en: It tells her he is outside her home, waiting for her or has been watching her.
+indirect_threat:
+  am: በተዘዋዋሪ ያስፈራራል (ለምሳሌ "ትቆጫለሽ"፣ "መጨረሻሽ አያምርም")።
+  en: It makes an indirect threat (for example "you'll regret this", "last warning").
+negated_threat:
+  am: የጉዳት ቃሉ በአሉታዊ መልኩ ነው የቀረበው ("አልጎዳሽም")፤ ይህ ማስፈራሪያ አይደለም።
+  en: The harm word is negated ("I won't hurt you"), so this is not a threat.
+safe_context:
+  am: እንደ ትንኮሳ የሚመስል ሐረግ አለ፤ ግን አውዱ (ሰርግ፣ "እንሂድ"፣ ቀልድ 😂) ደህንነቱ የተጠበቀ መሆኑን ያሳያል።
+  en: A phrase that can be abusive appears, but the context (a wedding, "let's go", a joke 😂) shows it is safe.
 doxxing_words:
   am: የአንድን ሴት አድራሻ ወይም መለያ አጋልጦ ሌሎች እንዲያገኟት ይጋብዛል።
   en: It shares where to find a woman (address or account) and invites others to reach her.

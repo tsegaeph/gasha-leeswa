@@ -2,18 +2,30 @@
 
 from __future__ import annotations
 
-GBV_TYPES = ("threat", "blackmail", "doxxing", "sexual_harassment", "gendered_insult")
+GBV_TYPES = ("threat", "blackmail", "doxxing", "stalking_control", "sexual_harassment",
+             "gendered_insult")
 SEVERITIES = ("none", "low", "medium", "high")
 CONFIDENCES = ("low", "medium", "high")
 
 HIGH_TYPES = frozenset({"threat", "blackmail", "doxxing"})
-MEDIUM_TYPES = frozenset({"sexual_harassment", "gendered_insult"})
+# stalking_control (cyberstalking, controlling behaviour) is medium; with a threat
+# it is high, because threat is a high type.
+MEDIUM_TYPES = frozenset({"stalking_control", "sexual_harassment", "gendered_insult"})
 
 # Model agrees with a rule at >= 0.5; on its own (no rule) it flags at >= 0.7.
 MODEL_AGREE_THRESHOLD = 0.5
 MODEL_ALONE_THRESHOLD = 0.7
 # The GBV type model sets a type (when no GBV-type rule fires) at >= 0.6.
 TYPE_MODEL_THRESHOLD = 0.6
+
+# Context-aware sensitivity: classify(text, context=...).
+# - None (default): unchanged behaviour, type model at 0.6.
+# - "gasha": she forwarded the message, so it was unwanted. Subtle requests and
+#   stalking/control count (confidence medium); type model at 0.45.
+# - "zebegna": public group, avoid false accusations. Subtle-only matches get
+#   confidence "low" (admin review, never automatic action); type model at 0.6.
+CONTEXTS = (None, "gasha", "zebegna")
+CONTEXT_TYPE_THRESHOLD = {None: TYPE_MODEL_THRESHOLD, "gasha": 0.45, "zebegna": 0.6}
 
 
 def order_types(types) -> list[str]:
@@ -26,7 +38,8 @@ def order_types(types) -> list[str]:
 
 
 def severity(is_abusive: bool, gbv_types) -> str:
-    """high: threat/blackmail/doxxing; medium: sexual harassment or gendered abuse;
+    """high: threat/blackmail/doxxing; medium: stalking/control, sexual harassment
+    or gendered abuse;
     low: abusive only; none otherwise."""
     types = set(gbv_types)
     if types & HIGH_TYPES:

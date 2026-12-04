@@ -8,6 +8,11 @@ Grammar-aware parts (Amharic):
   Latin kal-/kala-, English "or", "unless", "if you don't") or a demand.
   Money and photos with no condition is NOT blackmail.
 
+Subtle abuse (engine/subtle.py, M2d): photo requests aimed at her, "what are
+you wearing", stalking/control, indirect threats; negation ("I won't hurt
+you", አልጎዳሽም) removes threat words. detect(p, context) takes the
+classify() context: photo requests without "her" count only for "gasha".
+
 Safe exemptions (INFO_REASONS) explain why a message is NOT flagged; when one
 applies and no abuse rule fires, classify() lets no model override it.
 """
@@ -17,6 +22,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from engine import subtle
 from engine.labels import order_types
 from engine.normalize import THREAT_TOKEN, Prepared, prepare
 from engine.translit import fold_word, latin_to_geez, merge_lookalikes
@@ -35,9 +41,20 @@ ABUSE_REASONS: dict[str, str | None] = {
     "sexual_words": "sexual_harassment",
     "gendered_insult_words": "gendered_insult",
     "insult_words": None,
+    # subtle (M2d), see engine/subtle.py
+    "photo_request": "sexual_harassment",
+    "photo_request_bare": "sexual_harassment",
+    "private_request": "sexual_harassment",
+    "wearing_question": "sexual_harassment",
+    "stalking_words": "stalking_control",
+    "stalking_presence": "stalking_control",
+    "indirect_threat": "threat",
 }
+SUBTLE_REASONS = subtle.SUBTLE_REASONS
+THREAT_REASONS = frozenset(r for r, t in ABUSE_REASONS.items() if t == "threat")
 # Informational reasons: explain why something was NOT flagged (safe exemptions).
-INFO_REASONS = ("own_number", "hotline_number", "reporting_context", "quoted_for_help")
+INFO_REASONS = ("own_number", "hotline_number", "reporting_context", "quoted_for_help",
+                "negated_threat", "safe_context")
 
 # Ethiopian mobile numbers: 09/07 + 8 digits, or +251/251 + 9/7 + 8 digits,
 # with optional spaces, dots, dashes or brackets between any digits.
@@ -97,6 +114,12 @@ class Detection:
     @property
     def is_abusive(self) -> bool:
         return any(r in ABUSE_REASONS for r in self.reasons)
+
+    @property
+    def subtle_only(self) -> bool:
+        """Every abuse reason is a subtle one (engine/subtle.py)."""
+        abuse = [r for r in self.reasons if r in ABUSE_REASONS]
+        return bool(abuse) and all(r in SUBTLE_REASONS for r in abuse)
 
     @property
     def exempt(self) -> bool:
@@ -162,7 +185,7 @@ def _is_harm_verb(key: str, harm_keys: set[str]) -> bool:
 
 def threat_verb(view: TextView) -> str | None:
     """Amharic "I/we will <harm verb> you (f)", Ge'ez or Latin."""
-    harm_keys = {e.key for e in load().am.get("harm_verbs", [])}
+    harm_keys = _harm_keys()
     keys = list(view.key_tokens)
     keys += [fold_word(latin_to_geez(t)) for t in view.latin_tokens if _LATIN_FEM_OBJECT.search(t)]
     return "threat_verb" if any(_is_harm_verb(k, harm_keys) for k in keys) else None
@@ -231,9 +254,22 @@ CONTENT_RULES = (threat, threat_verb, threat_phrase, threat_emoji, blackmail,
                  sexual_harassment, gendered_insult, insult)
 
 
-def _rule_reasons(p: Prepared) -> list[str]:
-    view = TextView(p.clean, p.geez)
+def _harm_keys() -> set[str]:
+    return {e.key for e in load().am.get("harm_verbs", [])}
+
+
+def _rule_reasons(p: Prepared, context: str | None = None) -> list[str]:
+    # Negated harm phrases ("I won't hurt you") are removed before matching.
+    clean = subtle.strip_negated(p.clean)
+    view = TextView(clean, p.geez)
     reasons = [r for r in (rule(view) for rule in CONTENT_RULES) if r]
+    found = subtle.detect(clean, context)
+    if found == ["safe_context"] and reasons:  # another rule fired: nothing is "safe"
+        found = []
+    reasons += [r for r in found if r not in reasons]
+    if not THREAT_REASONS & set(reasons) and subtle.is_negated(
+            p.clean, view.key_tokens, _harm_keys()):
+        reasons.append("negated_threat")
     dox = doxxing(view, p.raw, other_abuse=bool(reasons))
     if dox:
         reasons.append(dox)
@@ -253,9 +289,9 @@ def quoted_for_help(p: Prepared) -> bool:
     return not any(r in ABUSE_REASONS for r in _rule_reasons(outside))
 
 
-def detect(p: Prepared) -> Detection:
+def detect(p: Prepared, context: str | None = None) -> Detection:
     if quoted_for_help(p):
         return Detection(["quoted_for_help"], [])
-    reasons = _rule_reasons(p)
+    reasons = _rule_reasons(p, context)
     types = {ABUSE_REASONS[r] for r in reasons if ABUSE_REASONS.get(r)}
     return Detection(reasons, order_types(types))

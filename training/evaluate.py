@@ -15,16 +15,16 @@
    models/abuse.joblib (always kept as the fallback) and writes the chosen
    backend to models/model.yaml, which engine/model.py reads.
 3. Runs the engine on data/gbv/team_messages.csv; accuracy per type and per
-   language, separately for source=human (final test) and AI-written rows
-   (development only), with the list of mistakes. On AI rows the GBV type
-   model's probabilities are its out-of-fold (grouped CV) predictions from
-   training/train_gbv.py, so no row is scored by a model trained on it.
-   BEFORE vs AFTER: models/team_before_m2c.csv holds the predictions of the
-   engine at commit 82bb638 (before M2c), ids only.
-4. data/lexicon_suggestions.csv: frequent words per type in the AI-written
+   language, separately for split=test (final test, added later by
+   teammates) and split=train (development), with the list of mistakes. On
+   split=train rows the GBV type model's probabilities are its out-of-fold
+   (GroupKFold) predictions from training/train_gbv.py, so no row is scored by
+   a model trained on it. The M2d section (contexts, BEFORE vs AFTER against
+   commit 89be8f1) comes from training/evaluate_gbv.py.
+4. data/lexicon_suggestions.csv: frequent words per type in the split=train
    rows that the lexicon does not cover. For human review; nothing is added
    automatically. Rows already reviewed (a `keep` value) are preserved.
-   Human rows are left out so the final test stays clean.
+   split=test rows are left out so the final test stays clean.
 """
 
 from __future__ import annotations
@@ -41,6 +41,8 @@ from pathlib import Path
 import pandas as pd
 from sklearn.metrics import f1_score, precision_score, recall_score, roc_auc_score
 
+from engine.labels import GBV_TYPES
+from training import evaluate_gbv
 from training.train import CANDIDATES, PROCESSED, VERSIONS, latin_copy, load_split
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -49,15 +51,10 @@ RESULTS_PATH = MODELS / "RESULTS.md"
 TEAM_CSV = ROOT / "data" / "gbv" / "team_messages.csv"
 SUGGESTIONS_CSV = ROOT / "data" / "lexicon_suggestions.csv"
 NOTEBOOK_METRICS = "gasha_metrics.json"  # written by the Colab notebook into the model folder
-BEFORE_CSV = MODELS / "team_before_m2c.csv"
-TYPE_CV_CSV = MODELS / "gbv_types_cv.csv"
-TYPE_CV_JSON = MODELS / "gbv_types_cv.json"
-TYPE_CV_SCHEME = "grouped"
 MIN_GAIN = 0.01  # dev mean macro-F1 the transformer must gain over TF-IDF
 TIMING_MESSAGES = 200
 REVIEW_COLUMNS = ("add_to_lexicon", "reviewer_note", "keep")
 
-GBV_TYPES = ("threat", "blackmail", "doxxing", "sexual_harassment", "gendered_insult")
 LEXICON_CATEGORIES = (*GBV_TYPES, "insult", "exposure_words", "blackmail_condition",
                       "blackmail_demand")
 MIN_DOCS = 3  # a suggested word must appear in at least this many messages of the type
@@ -184,7 +181,7 @@ def compare_backends(results: dict[str, dict], splits) -> None:
     from engine.normalize import prepare
 
     team = pd.read_csv(TEAM_CSV, keep_default_na=False)
-    team = team[team["source"].str.strip().str.lower() != "human"]
+    team = team[team["split"].str.strip().str.lower() != "test"]
     texts = [prepare(t).clean for t in team["text"]]
     y = [int(t != "safe") for t in team["type"]]
     timing_texts = splits["test"]["text_norm"].tolist()
@@ -242,24 +239,6 @@ def type_ok(expected: str, is_abusive: bool, types: list[str]) -> bool:
     return (not is_abusive) if expected == "safe" else expected in types
 
 
-def cv_type_proba():
-    """type_proba(id, clean) for the engine: out-of-fold probabilities on the
-    AI-written rows (no row scored by a model trained on it or its
-    translations), the deployed type model for any other row (human rows)."""
-    from engine import model as engine_model
-
-    if not TYPE_CV_CSV.exists():
-        sys.exit(f"{TYPE_CV_CSV} missing: run `python -m training.train_gbv` first.")
-    cv = pd.read_csv(TYPE_CV_CSV)
-    cv = cv[cv["scheme"] == TYPE_CV_SCHEME].set_index("id")
-    classes = [c for c in cv.columns if c not in ("fold", "scheme")]
-    oof = {i: {c: float(row[c]) for c in classes} for i, row in cv.iterrows()}
-
-    def lookup(row_id: str, clean: str):
-        return oof[row_id] if row_id in oof else engine_model.type_proba(clean)
-    return lookup
-
-
 def run_team(predict) -> pd.DataFrame:
     """predict(record) -> classify() result dict."""
     df = pd.read_csv(TEAM_CSV, keep_default_na=False)
@@ -270,7 +249,7 @@ def run_team(predict) -> pd.DataFrame:
         rules_abusive = r["is_abusive"] and r["reasons"] not in (["model_score"], ["type_model"])
         rows.append({
             **rec,
-            "group": "human" if rec["source"].strip().lower() == "human" else "ai",
+            "group": "test" if rec["split"].strip().lower() == "test" else "train",
             "pred_types": ",".join(r["gbv_types"]),
             "pred_abusive": r["is_abusive"],
             "pred_severity": r["severity"],
@@ -299,36 +278,6 @@ def accuracy_table(df: pd.DataFrame, by: str) -> str:
     return md_table(table.reset_index().rename(columns={"index": by}))
 
 
-def before_after(team_rules: pd.DataFrame, team_full: pd.DataFrame) -> dict[str, str] | None:
-    """Type accuracy BEFORE (commit 82bb638) vs AFTER, rules only and full engine,
-    by type and by language (AI-written rows)."""
-    if not BEFORE_CSV.exists():
-        return None
-    before = pd.read_csv(BEFORE_CSV, keep_default_na=False)
-    base = team_full[team_full["group"] == "ai"][["id", "type", "language"]]
-    base = base.merge(before, on="id")
-
-    def ok(abusive_col, types_col, frame):
-        return [type_ok(t, str(a) == "True", s.split(",") if s else [])
-                for t, a, s in zip(frame["type"], frame[abusive_col], frame[types_col])]
-    base["before_rules"] = ok("rules_abusive", "rules_types", base)
-    base["before_full"] = ok("full_abusive", "full_types", base)
-    base = base.merge(team_rules[["id", "type_ok"]].rename(columns={"type_ok": "after_rules"}), on="id")
-    base = base.merge(team_full[["id", "type_ok"]].rename(columns={"type_ok": "after_full"}), on="id")
-    cols = {"before_rules": "BEFORE rules only", "before_full": "BEFORE full engine",
-            "after_rules": "AFTER rules only", "after_full": "AFTER full engine"}
-    out = {}
-    for by in ("type", "language"):
-        g = base.groupby(by)
-        table = pd.DataFrame({"n": g.size(), **{v: g[k].mean() for k, v in cols.items()}})
-        table.loc["ALL"] = [len(base), *(base[k].mean() for k in cols)]
-        out[by] = md_table(table.reset_index().rename(columns={"index": by}))
-    safe = base[base["type"] == "safe"]
-    out["safe_false_alarms"] = {v: int((~safe[k]).sum()) for k, v in cols.items()}
-    out["n_safe"] = len(safe)
-    return out
-
-
 # --- 4. lexicon suggestions -------------------------------------------------
 
 _WORD = re.compile(r"[ሀ-ፚ]+|[a-z']+")
@@ -347,7 +296,7 @@ def _covered(word: str) -> bool:
 def lexicon_suggestions(team: pd.DataFrame) -> pd.DataFrame:
     from engine.normalize import normalize
 
-    ai = team[team["group"] == "ai"]
+    ai = team[team["group"] == "train"]
     docs = defaultdict(Counter)  # (type, lang) -> word -> number of messages
     example = {}
     for rec in ai.to_dict("records"):
@@ -448,8 +397,8 @@ def team_section(team: pd.DataFrame, group: str, title: str) -> list[str]:
     part = team[team["group"] == group]
     lines = [f"### {title}", ""]
     if part.empty:
-        lines += ["No rows yet. Add human-written messages with `source=human` to "
-                  "data/gbv/team_messages.csv and re-run `python -m training.evaluate`.", ""]
+        lines += ["**No rows yet.** Teammates will add `split=test` rows to "
+                  "data/gbv/team_messages.csv; then re-run `python -m training.evaluate`.", ""]
         return lines
     lines += ["By type:", "", accuracy_table(part, "type"), "",
               "By language:", "", accuracy_table(part, "language"), ""]
@@ -483,67 +432,11 @@ def comparison_table(results: dict[str, dict], best: str) -> str:
     return md_table(pd.DataFrame(rows))
 
 
-def type_model_section(cv: dict) -> list[str]:
-    L = ["## GBV type model (M2c)", "",
-         f"`models/gbv_types.joblib`: TF-IDF char_wb (2–5) + LogisticRegression "
-         f"(class_weight=balanced, C={cv['C']} fixed, not tuned), 6 classes (safe + 5 GBV "
-         f"types), trained on the {cv['rows']} AI-written rows of `data/gbv/team_messages.csv`, "
-         "plus a Latin-script copy of every Ge'ez row (`geez_to_latin`, added inside each "
-         "training fold only). `python -m training.train_gbv`.", "",
-         f"Honest accuracy: {cv['folds']}-fold cross-validation (seed {cv['seed']}), every row "
-         "predicted by a model that never saw it. **stratified** = StratifiedKFold by type. "
-         "**grouped** = StratifiedGroupKFold: the team rows are translations of each other "
-         f"(am / am_latn / en; {cv['groups']} groups), and grouped folds keep all translations "
-         "of a message in the same fold. Grouped is the stricter number and the one used "
-         "below.", "",
-         '"acc" = top class is the expected class. "fires ok" = the classify() rule '
-         f"(top class is a GBV type with p ≥ {cv['threshold']}) fires with the right type.", ""]
-    for by, label in (("by_type", "type"), ("by_language", "language")):
-        rows = []
-        for k in cv["grouped"][by]:
-            g, st = cv["grouped"][by][k], cv["stratified"][by][k]
-            rows.append({label: k, "n": g["n"], "acc stratified": st["accuracy"],
-                         "acc grouped": g["accuracy"],
-                         "fires ok grouped": g["fires_correct_at_0.6"]})
-        rows.append({label: "ALL", "n": cv["rows"], "acc stratified": cv["stratified"]["accuracy"],
-                     "acc grouped": cv["grouped"]["accuracy"], "fires ok grouped": ""})
-        L += [md_table(pd.DataFrame(rows)), ""]
-    g = cv["grouped"]
-    L += [f"When it fires (grouped CV) it is right {g['precision_when_fires']:.1%} of the time; "
-          f"it fires on {g['safe_false_alarms_at_0.6']} of the "
-          f"{g['by_type']['safe']['n']} safe rows. \"safe\" as a top class is weak "
-          "(acc above), which is why only GBV classes at ≥ 0.6 are used.", "",
-          "**Caveat:** these are AI-written messages, often parallel and formulaic; real "
-          "messages (source=human) will score lower.", ""]
-    return L
-
-
-def before_after_section(ba: dict | None, team: pd.DataFrame) -> list[str]:
-    L = ["## M2c: BEFORE vs AFTER on the team messages (AI-written rows)", ""]
-    if ba is None:
-        return L + [f"{BEFORE_CSV.name} missing: no BEFORE numbers.", ""]
-    L += ["Type accuracy (safe rows: not flagged; other rows: expected type in `gbv_types`). "
-          "BEFORE = engine at commit 82bb638 (`models/team_before_m2c.csv`). **Rules only** = "
-          "no models. **Full engine** = rules + abuse model + GBV type model; AFTER uses the "
-          "type model's out-of-fold (grouped CV) predictions, BEFORE had no type model.", "",
-          "By type:", "", ba["type"], "", "By language:", "", ba["language"], "",
-          f"False alarms on the {ba['n_safe']} safe rows: "
-          + ", ".join(f"{k}: {v}" for k, v in ba["safe_false_alarms"].items()) + ".", ""]
-    ai = team[team["group"] == "ai"]
-    fa = ai[(ai["type"] == "safe") & ai["pred_abusive"]]
-    L += [f"Remaining false alarms on safe rows (AFTER full engine): {len(fa)}.", ""]
-    if not fa.empty:
-        show = fa.assign(text=fa["text"].str.slice(0, 80))[
-            ["id", "language", "pred_types", "reasons", "model_score", "text"]]
-        L += [md_table(show), ""]
-    return L
-
-
 def write_results(meta, train_meta, results, best, best_tfidf, thresholds, team, suggestions,
-                  type_cv, ba):
+                  m2d):
     splits = {n: pd.read_csv(PROCESSED / f"split_{n}.csv", usecols=["y"]) for n in ("train", "dev", "test")}
     L = [
-        "# Results: trained models (M2) and GBV-aware engine (M2c)",
+        "# Results: trained models (M2), GBV-aware engine (M2c, M2d)",
         "",
         f"Generated by `python -m training.evaluate` on {date.today().isoformat()}.",
         "",
@@ -611,29 +504,29 @@ def write_results(meta, train_meta, results, best, best_tfidf, thresholds, team,
         md_table(pd.DataFrame(thresholds)),
         "",
     ]
-    L += type_model_section(type_cv)
-    L += before_after_section(ba, team)
-    L += [
+    L += m2d
+    L += ["",
         "## Engine (`classify()`) on data/gbv/team_messages.csv",
         "",
         "- **type acc**: safe rows must not be abusive; other rows must have the expected type in "
-        "`gbv_types` (types from rules, else the GBV type model; out-of-fold on AI rows).",
+        "`gbv_types` (types from rules, else the GBV type model; out-of-fold on split=train "
+        "rows). Default context (`classify(text)`); per-context numbers are in the M2d section.",
         "- **abusive-flag acc**: `is_abusive` matches (safe vs not safe). "
         "**rules only** ignores flags from a model alone (abuse model or type model).",
         "- **severity acc**: `severity` equals the row's expected severity.",
         "",
     ]
-    L += team_section(team, "human", "source=human — FINAL TEST")
-    L += team_section(team, "ai", "AI-written rows (chatgpt / claude / gemini) — development only")
+    L += team_section(team, "test", "split=test — FINAL TEST")
+    L += team_section(team, "train", "split=train rows (all sources) — development only")
     L += [
         "## Lexicon suggestions",
         "",
         f"`data/lexicon_suggestions.csv`: {len(suggestions)} rows — words that appear in ≥ "
-        f"{MIN_DOCS} AI-written messages of a type, more often than in the other types of the "
+        f"{MIN_DOCS} split=train messages of a type, more often than in the other types of the "
         "same language, and that no lexicon entry matched when suggested. **Not added "
         "automatically**: a native speaker sets `keep` and good ones are copied into "
         "`engine/lexicon/*.yaml` (marked `keep=yes` there). Reviewed rows are kept when the "
-        "file is regenerated. Human rows are excluded.",
+        "file is regenerated. split=test rows are excluded.",
         "",
         "## Notes and limits",
         "",
@@ -673,18 +566,14 @@ def main() -> int:
     from engine.classify import classify_with  # after install(), so the chosen model is loaded
 
     engine_model.load_model.cache_clear()
-    type_proba = cv_type_proba()
+    type_proba = evaluate_gbv.oof_type_proba()
     team = run_team(lambda rec: classify_with(
         rec["text"], score=engine_model.score,
         type_proba=lambda clean: type_proba(rec["id"], clean)))
-    team_rules = run_team(lambda rec: classify_with(
-        rec["text"], score=lambda _: None, type_proba=lambda _: None))
-    ba = before_after(team_rules, team)
-    type_cv = json.loads(TYPE_CV_JSON.read_text())
     suggestions = lexicon_suggestions(team)
     suggestions.to_csv(SUGGESTIONS_CSV, index=False)
     write_results(meta, train_meta, results, best, best_tfidf, thresholds, team, suggestions,
-                  type_cv, ba)
+                  evaluate_gbv.section())
     print(f"Wrote {RESULTS_PATH.relative_to(ROOT)} and {SUGGESTIONS_CSV.relative_to(ROOT)}")
     return 0
 

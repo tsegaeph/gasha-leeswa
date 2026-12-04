@@ -145,6 +145,16 @@ types:
       - "Hide your number: Telegram → Settings → Privacy and Security → Phone Number → Nobody."
       - Ask the group admins to remove the post, and report it to Telegram.
       - If your home address is out, think about staying with someone you trust for a few days.
+  stalking_control:
+    name: Stalking and control
+    explain: It watches, follows or controls you (where you are, who you talk to, your phone or passwords).
+    guidance:
+      - "Check location sharing: Telegram → Settings → Privacy and Security, and your phone's location settings (Google Maps / Find My). Turn off sharing you did not choose."
+      - "Check logged-in devices: Telegram → Settings → Devices → end any session you do not recognise. Do the same for Facebook, Instagram and your email."
+      - Change your passwords (start with email and Telegram) and turn on two-step verification. Do not share passwords with anyone.
+      - Tell someone you trust what is happening, and agree on a sign for when you need help.
+      - Keep evidence (screenshots with the sender and date) before you block.
+      - EWLA can advise you for free on your legal options (7711).
   sexual_harassment:
     name: Sexual harassment
     explain: It contains unwanted sexual words or requests.

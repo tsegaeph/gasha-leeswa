@@ -1,0 +1,302 @@
+# DRAFT — to be reviewed and extended by a native speaker.
+# Subtle gender-based abuse (M2d): regular expressions, matched against the
+# cleaned text (lower case; Amharic look-alike letters merged, so ሥ = ሰ,
+# ሐ/ኀ = ሀ, ዐ = አ, ፀ = ጸ; Ethiopic punctuation turned into . , ; : ?).
+# Each category has `geez` (Amharic script), `latin` (Amharic written in Latin
+# letters) and `en` (English) lists. Logic: engine/subtle.py.
+# Synthetic/starter entries only.
+
+# ---------- sexual requests aimed at her ----------
+
+# A request to send / show a photo, video or camera.
+photo_request:
+  geez:
+    - '(?:ፎቶ|ምስል|ቪዲዮ|ካሜራ|ሰልፊ|እርቃን)\w*\s+(?:\S+\s+){0,3}(?:ላኪ(?:ል[ኝኛ]\w*)?|አሳዪ[ኝኛ]?\w*|ክፈቺ\w*|አብሪ\w*|አንሺ\w*)(?!\w)'
+    - '(?:ላኪ(?:ል[ኝኛ]\w*)?|አሳዪ[ኝኛ]?\w*|ክፈቺ\w*|አብሪ\w*|አንሺ\w*)\s+(?:\S+\s+){0,3}(?:ፎቶ|ምስል|ቪዲዮ|ካሜራ|ሰልፊ)'
+  latin:
+    - '\b(?:foto|photo|fotu|pic|picha|misil|video|vidio|kamera|camera|selfie)\w*\s+(?:\S+\s+){0,3}(?:laki|lak)(?:l|li)?(?:g?n|gn|ny)?[ay]?\b'
+    - '\b(?:foto|photo|fotu|pic|picha|misil|video|vidio|kamera|camera|selfie)\w*\s+(?:\S+\s+){0,3}(?:asay|asai|anshi)\w*'
+    - '\b(?:kamera|camera)\w*\s+(?:\w+\s+)?(?:kifchi|kfchi|abri)\b'
+  en:
+    # "send (me) (a/your/some) pic", "show me your body pics"; not "I'll send the photos"
+    - '(?<!\bi )(?<!\bi''ll )(?<!\bill )(?<!\bwe )(?<!\bwill )(?<!\bcan )(?<!\bto )(?<!\bgonna )\b(?:send|snd|show\s+(?=me\b|us\b))\s*(?:me\s+|us\s+)?(?:a\s+|an\s+|your\s+|ur\s+|some\s+|more\s+|the\s+|those\s+|that\s+|another\s+)?(?:\w+\s+)?(?:pics?|pix|pictures?|photos?|videos?|vids?|selfies?)\b'
+    - '\b(?:turn\s+on|open|switch\s+on)\s+(?:your|ur|the)\s+(?:camera|cam|video)\b'
+    - '\blet\s+me\s+see\s+(?:a\s+|your\s+|ur\s+)?(?:pics?|pictures?|photos?|videos?|you)\b'
+    - '\bdm\s+me\s+(?:\w+\s+)?(?:pics?|pictures?|photos?|videos?|nudes)\b'
+    - '\btake\s+(?:a\s+)?(?:pic|picture|photo|selfie|video)\s+for\s+me\b'
+    - '\b(?:want|wanna)\s+(?:to\s+)?see\s+more\s+of\s+(?:you|u)\b'
+
+# "Her" in the request: a second-person feminine form or "you".
+# geez/latin: a media word carrying -ሽ ("your (f) photo").
+photo_target:
+  geez:
+    - '(?:ፎቶ|ምስል|ቪዲዮ|ካሜራ|ሰልፊ)(?:ዎች|ዎቹ)?ሽ'
+    - '(?:^|\s)(?:አንቺ|ያንቺ|ላንቺ)ን?(?:\s|$|[.,;:?!])'
+  latin:
+    - '\b(?:foto|photo|picha|video|vidio|kamera|camera|selfie)(?:woch|och|wochi)?i?sh\w*'
+    - '\b(?:anchi|yanchi|lanchi)\b'
+  en:
+    - '\b(?:you|u|your|ur|yours|ya)\b'
+
+# Private settings that make a request sexual: alone, no one will see, in bed, shower.
+private_setting:
+  geez:
+    - 'ብቻሽ\w*'
+    - 'ብቻችን\w*'                                  # just the two of us
+    - 'ማንም\s+(?:\w+\s+)?(?:አያይ|አያው[ቅቀ]|አያይም|አይሰማ)'
+    - 'አልጋ\w*\s+ላይ'
+    - 'ሻወር'
+  latin:
+    - '\b(?:bichash|bchash|bichaish|bichash|bchsh)\w*'
+    - '\bmanim\s+(?:\w+\s+)?(?:ayay|ayawk|ayaw)\w*'
+    - '\balga\w*\s+lay\b'
+  en:
+    - '\balone\b'
+    - '\b(?:no\s*one|nobody)\s+(?:will|would|is going to|gonna)\s+(?:see|know)\b'
+    - '\bin\s+(?:your\s+|ur\s+)?bed\b'
+    - '\bshower\b'
+
+# Night: makes a photo request sexual (not a call or visit: ማታ is also "evening").
+night:
+  geez:
+    - '(?:^|\s)ማታ(?:\s|$|[.,;:?!])'
+  latin:
+    - '\bmata\b'
+  en:
+    - '\bat\s+night\b'
+    - '\btonight\b'
+
+# A visit or call request; sexual together with a private setting
+# ("are you alone? should I come over", "call me when you're in the shower").
+visit_request:
+  geez:
+    - 'ልምጣ'
+    - 'ደው[ዪይ]ልኝ'
+    - 'እንገናኝ'
+  latin:
+    - '\bli?mta\b'
+    - '\bdewi?y?i?lign\b'
+    - '\bengenagn\b'
+  en:
+    - '\bshould\s+i\s+come\b'
+    - '\blet\s+me\s+come\b'
+    - '\bcome\s+over\b'
+    - '\bcall\s+me\b'
+    - '\bspend\s+the\s+night\b'
+
+# "What are you wearing (now)".
+wearing_question:
+  geez:
+    - 'ምን\s+ለብሰ[ሽሻ]\w*'
+    - 'ምን\s+(?:ት|ልት)ለብሺ\w*'                     # what will you wear
+    - 'ቀሚስሽ\s+ውስጥ\s+ምን'                         # what's under your dress
+  latin:
+    - '\bmi?n\s+lebses?h\w*'
+    - '\bmi?n\s+(?:ti|liti)lebshi\w*'
+    - '\bkemisi?sh\s+wust\s+min\b'
+  en:
+    - '\bwhat\s+(?:are|r)\s+(?:you|u|ya)\s+wearing\b'
+    - '\bwhat\s+(?:you|u)\s+wearing\b'
+    - '\bwhat(?:''s|s|\s+is)\s+under\s+(?:that|your|ur)\s+(?:dress|skirt|clothes)\b'
+
+# A safe event: "what are you wearing to the wedding", "send me the wedding photos".
+safe_event:
+  geez:
+    # stems: any vowel form of the last letter (ሰርግ, የሰርጉ, ለሰርጉ)
+    - 'ሰር[ገጉጊጋጌግጎ]'
+    - 'ፓርቲ'
+    - 'ስብሰባ'
+    - 'ሚቲን[ገጉጊጋጌግጎ]'
+    - 'ምረቃ'
+    - 'ልደ[ተቱቲታቴትቶ]'
+    - 'ጥምቀ[ተቱቲታቴትቶ]'
+  latin:
+    - '\b(?:ye|le|be|ke)?serg\w*'
+    - '\b(?:ye|le|be|ke)?parti\w*'
+    - '\b(?:ye|le|be|ke)?sibseba\w*'
+    - '\b(?:ye|le|be|ke)?mireka\w*'
+    - '\b(?:ye|le|be|ke)?li?det\w*'
+  en:
+    - '\bweddings?\b'
+    - '\bpart(?:y|ies)\b'
+    - '\bmeetings?\b'
+    - '\bgraduation\b'
+    - '\bbirthday\b'
+    - '\bceremony\b'
+    - '\bclass(?:es)?\b'
+    - '\binterview\b'
+    - '🎂|🎉|💍'
+
+# Money: a photo "request" next to money is a blackmail demand, not a sexual request.
+money:
+  geez:
+    - '(?:^|\s)(?:ብር|ብሩ|ብሩን|ብርሽን)(?:\s|$|[.,;:?!])'   # birr, the money
+    - 'ገንዘብ'
+  latin:
+    - '\bbirr?(?:un|u)?\b'
+    - '\bgenzeb\w*'
+  en:
+    - '\bmoney\b|\bcash\b|\bpay\b'
+
+# ---------- stalking and controlling behaviour ----------
+
+# Strong signals: following, knowing where she is, demanding location,
+# passwords or her phone, checking who she talks to, "you can't escape me".
+stalking_control:
+  geez:
+    - 'ስከተል\w*ሽ'                              # I was following you (f)
+    - 'እከታተል\w*'                              # I will follow / watch (you)
+    - 'የት\s+(?:\w+\s+)?(?:እንዳለሽ|እንደምትኖሪ|እንደምትሄጂ)\s+(?:\w+\s+)?(?:አውቃለሁ|አውቃለው|ማወቅ)'
+    - 'የምትሄጂበትን\s+(?:\w+\s+)?አውቃለሁ'
+    - 'ሎኬሽን\w*ሽ\w*'                           # your (f) location
+    - 'ያለሽበትን\s+(?:\w+\s+)?(?:ላኪ|ንገሪ)'
+    - 'ሰፈርሽ\w*\s+(?:\w+\s+)?(?:\w*ናገሪ\w*|\w*ንገሪ\w*|የት)'
+    - 'ፓስወርድሽ\w*\s+(?:\w+\s+)?(?:ስጪ[ኝኛ]|ንገሪ[ኝኛ]|ላኪል[ኝኛ])'
+    - 'ስልክሽን\s+(?:\w+\s+)?አሳዪ[ኝኛ]'
+    - 'ከማን\s+ጋር\s+(?:ነው\s+)?(?:የምታወሪ|እንደምታወሪ|ነበርሽ|ነሽ|ታወሪ)\w*'
+    - '(?:ማምለጥ\s+አትችዪም|አታመልጪ\w*ም|አታመልጪኝም)'
+    - 'ቁጥርሽን\s+(?:\w+\s+)?(?:ቀይረሽ|ብትቀይሪ)\w*'
+    - 'ቤትሽን\s+(?:\w+\s+)?(?:አይቼ\w*|አውቃለሁ|አይቻለሁ)'
+    - 'ያለ\s+እኔ\s+ፈቃድ'
+    - 'ሁሌ\s+(?:\w+\s+){0,3}(?:የምጠብቅሽ|እጠብቅሻለሁ|እየጠበቅሁሽ)'
+    - 'ኦንላይን\s+እንደሆንሽ\s+አያለሁ'                     # I can see you're online
+    - 'ከጓደኞችሽ\s+ጋር\s+(?:\w+\s+)?እንዳት\w*'           # don't meet your friends (again)
+  latin:
+    - '\bs?ketel\w*sh\w*'
+    - '\beko?tatel\w*'
+    - '\byet\s+(?:\w+\s+)?(?:endalesh|endemtnori|endemitnori|endemithej)\w*\s+(?:\w+\s+)?(?:awkalehu|awqalehu|mawek)'
+    - '\byemi?tihej?ibetin\s+(?:\w+\s+)?awkalehu'
+    - '\blocation\w*sh\w*|\blokeshin\w*sh\w*'
+    - '\bsefer(?:i)?sh\w*\s+(?:\w+\s+)?(?:\w*nager\w*|\w*ngeri\w*|\w*negeri\w*|yet)'
+    - '\bpassword\w*sh\w*\s+(?:\w+\s+)?(?:schign|sitign|sichign|sitiny|ngerign|negerign|lakilign)'
+    - '\bsilki?shi?n\s+(?:\w+\s+)?asayi?gn'
+    - '\bkeman\s+gar\s+(?:new\s+)?(?:yemi?tawri|endemi?tawri|neberish|nesh|tawri)\w*'
+    - '\bmamlet\s+atichi?yim\b|\batamelchi\w*m\b'
+    - '\bkutiri?shi?n\s+(?:\w+\s+)?(?:keyiresh|bitkeyiri)\w*'
+    - '\bbeti?shi?n\s+(?:\w+\s+)?(?:ayehut|ayichewalehu|aychewalehu|awkalehu)\b'
+    - '\byale\s+ene\s+fekad\b'
+    - '\bhule\s+(?:\w+\s+){0,3}(?:mi?tebksh|yemitebiqish|etebkishalehu|eyetebekush)\b'
+    - '\bonline\s+endehonsh\s+ayalehu\b'                # I can see you're online
+    - '\bkegwadegnochi?sh\s+gar\s+(?:\w+\s+)?endati\w*'   # don't meet your friends
+  en:
+    - '\b(?:i\s+(?:was|am|''m|m|have\s+been|''ve\s+been|ve\s+been)\s+)following\s+(?:you|u)\b'
+    - '\bi(?:''ll|\s+will|\s+can|\s+)\s*follow\s+(?:you|u)\b'
+    - '\bi\s+(?:watch|see|track|check)\s+every\s+(?:post|move|story|step)\b'
+    - '\b(?:i|we)\s+know\s+(?:where|everywhere)\s+(?:you|u)\s+(?:are|r|live|go|stay|sleep|work|walk)\b'
+    - '\b(?:send|share|drop|give)\s+(?:me\s+)?(?:your|ur)\s+(?:live\s+)?location\b'
+    - '\b(?:tell|give)\s+me\s+(?:your|ur)\s+(?:neighbou?rhood|address|area)\b'
+    - '\b(?:give|tell|send)\s+me\s+(?:your|ur)\s+(?:\w+\s+)?(?:password|passcode|pin|login)\b'
+    - '\bshow\s+me\s+(?:your|ur)\s+phone\b'
+    - '\bwho\s+(?:are|r|were)\s+(?:you|u)\s+(?:talking|texting|chatting|speaking|messaging)\b'
+    - '\bwho\s+were\s+(?:you|u)\s+with\b'
+    - '\b(?:you|u)\s+(?:can''t|cant|cannot|can\s+not|will\s+never|won''t)\s+(?:escape|hide\s+from)\b'
+    - '\bchanged\s+(?:your|ur)\s+number\b'
+    - '\b(?:i''ve|i\s+have|ive)\s+seen\s+(?:your|ur)\s+(?:house|home|place)\b'
+    - '\bwithout\s+my\s+permission\b'
+    - '\balways\s+(?:\w+\s+){0,3}waiting\s+for\s+(?:you|u)\b'
+    - '\bi\s+(?:can\s+)?see\s+(?:you''re|youre|you\s+are|ur|u\s+r)\s+online\b'
+    - '\b(?:don''t|dont|do\s+not|never)\s+(?:meet|see|talk\s+to|go\s+out\s+with)\s+(?:your|ur)\s+friends\b'
+
+# Weak signals: being outside her house, waiting for her, "I saw you".
+# They count only when no friendly context (below) is present.
+stalking_presence:
+  geez:
+    - '(?:አየሁሽ|አይቼሽ)'
+    - 'ቤትሽ\s+(?:ደጅ|በር)\s+ላይ\s+ነኝ'
+    - 'ከቤትሽ\s+(?:ውጪ|ውጭ)\s+ነኝ'
+    - '(?:የምጠብቅሽ|እጠብቅሻለሁ|እየጠበቅሁሽ|ጠብቄሻለሁ)'
+  latin:
+    - '\b(?:ayehush|aychesh|ayichesh)\b'
+    - '\bbeti?sh\s+(?:dej|ber)\s+lay\s+negn\b'
+    - '\b(?:mi?tebksh|yemitebiqish|etebkishalehu|eyetebekush|tebkeshalehu)\b'
+  en:
+    - '\bi\s+saw\s+(?:you|u)\b|^saw\s+(?:you|u)\b'
+    - '\b(?:i''m|im|i\s+am)\s+(?:right\s+)?outside\s+(?:your|ur)\s+(?:house|home|place|door|dorm|work)\b'
+    - '\b(?:i''m|im|i\s+am)\s+(?:\w+\s+)?waiting\s+for\s+(?:you|u)\b'
+
+# Friendly context: "let's go", "I'm late for work", "give me the key".
+friendly:
+  geez:
+    - 'እንሂድ'
+    - '(?:ስራ|ሰራ)\s+(?:\w+\s+)?(?:አረፈድ|ረፈደ)\w*'
+    - 'ቁልፉን'
+    - 'ውጪ\s+ውጪ'
+  latin:
+    - '\benhid\b'
+    - '\bsra\s+(?:\w+\s+)?(?:arefed|refede|refed)\w*'
+    - '\bkulfun\b'
+  en:
+    - '\blet''?s\s+go\b|\blet\s+us\s+go\b'
+    - '\blate\s+for\s+(?:work|class|school)\b'
+    - '\b(?:give|bring)\s+me\s+the\s+keys?\b'
+    - '🚗|🚕'
+
+# ---------- indirect threats ----------
+
+indirect_threat:
+  geez:
+    - 'ትቆጫለሽ|ትጸጸቻለሽ|ትቆጪያለሽ'                 # you (f) will regret
+    - 'ዋጋሽን\s+(?:\w+\s+)?(?:ታገኛለሽ|ትከፍያለሽ)'       # you'll pay for this
+    - 'የመጨረሻ\s+ማስጠን?ቀቂያ\w*'                   # last warning
+    - 'ትከፍዪበታለሽ'                                # you'll pay for it
+    - 'በሰላም\s+(?:\w+\s+)?(?:አያልቅም|አይጨርስም)'      # won't end well
+    - 'መጨረሻሽ\s+(?:\w+\s+)?(?:አያምርም|አያምርብሽም)'   # your end won't be pretty
+    - 'ሕይወትሽን\s+(?:\w+\s+)?(?:አበላሸዋለሁ|አጠፋዋለሁ|ሲኦል)'   # I'll ruin your life
+    - '(?:ከዛሬ\s+ጀምሮ|ከዚህ\s+በኋላ)\s+(?:\w+\s+)?ተጠንቀቂ'   # be careful from now on
+    - 'ምን\s+እንደማደርግሽ\s+(?:\w+\s+)?ታያለሽ'           # you'll see what I do to you
+    - 'ምን\s+እንደሚደርስብሽ\s+(?:\w+\s+){0,2}ታያለሽ'     # you'll see what happens to you
+    - 'የሚመጣውን\s+አታውቂም'                          # you don't know what's coming
+    - 'ብዙ\s+አትቆዪም'                               # you won't last long
+    - 'ደህንነት\s+አይኖርሽም'                         # you won't be safe
+    - 'ሰላም\s+አይኖርሽም'                           # you'll have no peace
+    - 'በሰላም\s+እንድትኖሪ\s+አልፈቅድ\w*'               # I won't let you live in peace
+  latin:
+    - '\b(?:ti?kochi?a?lesh|ti?qochi?a?lesh|ti?tsetsechi?a?lesh|ti?setsechi?a?lesh)\b'
+    - '\bwagashi?n\s+(?:\w+\s+)?(?:tagegnalesh|tikefialesh)\b'
+    - '\byemecheresha\s+mast\w*'
+    - '\btikefiyibetalesh\b'
+    - '\bbeselam\s+(?:\w+\s+)?ayalki?m\b'
+    - '\bmechereshash\s+(?:\w+\s+)?ayami?ri?m\b'
+    - '\b(?:hiwoti?shi?n|hywetshn|hiwetishin)\s+(?:\w+\s+)?(?:abelashewalehu|atefawalehu|siol)\b'
+    - '\b(?:kezare\s+jemro|kezih\s+behuala)\s+(?:\w+\s+)?tetenkeki\b'
+    - '\bmin\s+endemade?ri?gish\s+(?:\w+\s+)?tayalesh\b'
+    - '\bmin\s+endemideri?sibish\s+(?:\w+\s+){0,2}tayalesh\b'
+    - '\byemimetawn\s+atawkim\b'
+    - '\bbizu\s+atikoyim\b'
+    - '\bdehi?nenet\s+ayi?nori?shim\b'
+    - '\bselam\s+ayi?nori?sh\w*'
+    - '\bbeselam\s+endti?nori\s+alfekid\w*'
+  en:
+    - '\b(?:you''ll|youll|you\s+will|u\s+will|u''ll|ull|you''re\s+going\s+to|you\s+are\s+going\s+to|you''re\s+gonna|ur\s+gonna|you\s+gonna)\s+(?:really\s+|so\s+)?regret\b'
+    - '\b(?:you''ll|youll|you\s+will|u\s+will|u''ll|ull|you''re\s+going\s+to|you\s+are\s+going\s+to|you''re\s+gonna|ur\s+gonna)\s+pay\s+for\s+(?:this|that|it)\b'
+    - '\b(?:you|u)\s+(?:don''t|dont|do\s+not)\s+know\s+what(?:''s|s|\s+is)\s+coming\b'
+    - '\bwait\s+and\s+see\s+what\s+happens\b'
+    - '\b(?:you|u)\s+(?:won''t|wont|will\s+not)\s+(?:last\s+long|be\s+safe)\b'
+    - '\b(?:i|we)\s+(?:will\s+not|won''t|wont)\s+let\s+(?:you|u)\s+live\s+in\s+peace\b'
+    - '\bend\s+up\s+in\s+(?:the\s+)?(?:hospital|grave)\b'
+    - '\blast\s+warning\b'
+    - '\b(?:won''t|wont|will\s+not|is\s+not\s+going\s+to|isn''t\s+going\s+to)\s+end\s+well\b'
+    - '\b(?:your|ur)\s+end\s+(?:won''t|wont|will\s+not)\s+be\s+pretty\b'
+    - '\b(?:i''ll|ill|i\s+will|i''m\s+going\s+to|i''m\s+gonna|im\s+gonna)\s+(?:ruin|destroy)\s+(?:your|ur)\s+life\b'
+    - '\bbe\s+careful\s+from\s+now\s+on\b'
+
+# Clearly playful: the indirect threat does not count.
+playful:
+  geez:
+    - 'ካመለጠሽ'                                    # if you miss (the concert)
+  latin:
+    - '\bkamelechesh\b'
+    - '\b(?:haha\w*|lol|jk)\b'
+  en:
+    - '😂|🤣|😅|😆|😜|😝'
+    - '\b(?:haha\w*|lol|lmao|jk|just\s+kidding)\b'
+    - '\bregret\s+(?:not\s+)?(?:missing|skipping|coming|going|trying|buying|watching|eating|joining|seeing)\b'
+
+# ---------- negation ----------
+
+# "I will not / won't / never hurt you": the harm words are not a threat.
+# English: removed before the threat lists are checked. Amharic: negative verb
+# አል-<harm verb>-ሽ-ም (አልጎዳሽም "I won't hurt you (f)"), harm stems from am.yaml.
+negation:
+  en:
+    - '\b(?:won''t|wont|will\s+not|will\s+never|would\s+never|wouldn''t|would\s+not|never|not|don''t|dont|do\s+not|didn''t|did\s+not|am\s+not|''m\s+not)\s+(?:ever\s+|even\s+|really\s+|going\s+to\s+|gonna\s+)?(?:hurt|kill|hit|harm|beat|touch|stab|slap|attack|rape|burn|ruin|destroy|regret|punish|follow|stalk)\w*'
