@@ -9,7 +9,9 @@ CONFIDENCES = ("low", "medium", "high")
 HIGH_TYPES = frozenset({"threat", "blackmail", "doxxing"})
 MEDIUM_TYPES = frozenset({"sexual_harassment", "gendered_insult"})
 
-MODEL_THRESHOLD = 0.5
+# Model agrees with a rule at >= 0.5; on its own (no rule) it flags at >= 0.7.
+MODEL_AGREE_THRESHOLD = 0.5
+MODEL_ALONE_THRESHOLD = 0.7
 
 
 def order_types(types) -> list[str]:
@@ -34,10 +36,16 @@ def severity(is_abusive: bool, gbv_types) -> str:
 
 def confidence(rules_fired: bool, model_score: float | None) -> str:
     """high: rules fire (and the model agrees, if present);
-    medium: only one signal fires; low otherwise."""
-    model_fired = model_score is not None and model_score >= MODEL_THRESHOLD
-    if rules_fired and (model_score is None or model_fired):
-        return "high"
-    if rules_fired or model_fired:
+    medium: only one signal fires (rules without the model, or the model alone);
+    low otherwise."""
+    if rules_fired:
+        agrees = model_score is None or model_score >= MODEL_AGREE_THRESHOLD
+        return "high" if agrees else "medium"
+    if model_flags(model_score):
         return "medium"
     return "low"
+
+
+def model_flags(model_score: float | None) -> bool:
+    """True when the model alone is confident enough to call a message abusive."""
+    return model_score is not None and model_score >= MODEL_ALONE_THRESHOLD

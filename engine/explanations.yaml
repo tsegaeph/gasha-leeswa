@@ -31,6 +31,9 @@ insult_words:
 reporting_context:
   am: ይህ ስለ ጥቃት የሚዘግብ ዜና ወይም ሪፖርት ይመስላል እንጂ በአንድ ሰው ላይ ያነጣጠረ አይደለም።
   en: It looks like news or a report about abuse, not abuse aimed at someone.
+model_score:
+  am: የሰለጠነው ሞዴል መልዕክቱ የስድብ ወይም የጥላቻ ይዘት እንዳለው ይገምታል፤ የጥቃቱ አይነት ግን አልተለየም።
+  en: The trained model rates this message as likely abusive, but no specific type of abuse was identified.
 no_signal:
   am: የጥቃት ምልክት አልተገኘም።
   en: No signs of abuse were found.

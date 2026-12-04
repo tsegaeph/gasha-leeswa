@@ -1,0 +1,4 @@
+# Which model engine/model.py uses. Written by training/evaluate.py;
+# see models/RESULTS.md. tfidf -> models/abuse.joblib,
+# transformer -> models/transformer/ (falls back to tfidf if missing).
+best: tfidf

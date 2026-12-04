@@ -1,4 +1,4 @@
-"""Engine tests (M1: rules only, no trained model). All messages are synthetic."""
+"""Engine tests (rules; run with whatever model is installed). All messages are synthetic."""
 
 import csv
 import json
@@ -228,7 +228,7 @@ def test_contract_shape():
     assert set(r["gbv_types"]) <= set(GBV_TYPES)
     assert set(r["explanation"]) == {"am", "en"}
     assert all(r["explanation"].values())
-    assert r["model_score"] is None
+    assert r["model_score"] is None or 0.0 <= r["model_score"] <= 1.0
 
 
 def test_every_reason_has_explanations():

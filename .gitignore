@@ -5,3 +5,6 @@ __pycache__/
 *.pdf
 .pytest_cache/
 # models/*.joblib is intentionally tracked
+# regenerable training outputs / too large to commit
+models/candidates/
+models/transformer/

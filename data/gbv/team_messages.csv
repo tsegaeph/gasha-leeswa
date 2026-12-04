@@ -1,0 +1,319 @@
+id,text,language,type,severity,source,reviewed,notes
+GBV-001,ነገ ትምህርት ቤት ስትመጪ ጠብቄሽ ምን እንደማደርግሽ ታያለሽ።,am,threat,high,gemini,,Direct threat of physical harm while waiting outside school.
+GBV-002,አንቺ ሴት አፍሽን ካልዘጋሽ ቤትሽ ድረስ መጥቼ አሳይሻለሁ።,am,threat,high,gemini,,Intimidation threatening to come to the target's home to silence her.
+GBV-003,ዛሬ ማታ ስትወጪ መንገድ ላይ ጠብቀን እንመታሻለን።,am,threat,high,gemini,,Explicit threat of group violence against a woman.
+GBV-004,ይህን ፖስት ካላጠፋሽ ሕይወትሽን ሲኦል አደርገዋለሁ።,am,threat,high,gemini,,Coercive threat to ruin the target's life if she does not delete a post.
+GBV-005,እዚህ ሰፈር ዳግመኛ ብትታዪ እግርሽን ነው የምሰብረው።,am,threat,high,gemini,,Explicit threat of bodily injury restricting movement in a neighborhood.
+GBV-006,nege gibbi wust sitgebi min endemadergish tayalesh.,am_latn,threat,high,gemini,,Romanized Amharic threat warning of harm when entering campus.
+GBV-007,Afishin kalzegash betish dires metiche medihanitishin esetishalehu.,am_latn,threat,high,gemini,,Romanized Amharic threat to come to her home to intimidate her.
+GBV-008,zare mata sitwechi menged lay tebiqen enimetashalen.,am_latn,threat,high,gemini,,Romanized Amharic threat of physical assault on the street at night.
+GBV-009,Yihin post kalatefash yemitichegeribetin neger tageshalesh.,am_latn,threat,high,gemini,,Romanized Amharic threat demanding post deletion under implied harm.
+GBV-010,Beka ahun degamegna bitaweri egrishin new yemisberew.,am_latn,threat,high,gemini,,Romanized Amharic threat of breaking her legs if she speaks again.
+GBV-016,"If you show up at the library tomorrow, you will regret it badly.",en,threat,high,gemini,,Direct intimidation warning a woman not to appear at a public place. | Spelling/naturalness fixed by Claude
+GBV-017,Delete that video right now or I am coming to your dorm tonight.,en,threat,high,gemini,,Coercive threat of physical confrontation at her dorm.
+GBV-018,Keep talking online and see if you make it home safely this week.,en,threat,high,gemini,,Implied threat to personal safety on the way home.
+GBV-019,We know where you walk after class and we are going to teach you a lesson.,en,threat,high,gemini,,Group threat implying physical assault after class.
+GBV-020,Say one more word about my friend and I will break your jaw.,en,threat,high,gemini,,Explicit threat of severe bodily harm.
+GBV-021,"ዛሬ 5,000 ብር ካልላክሽ የግል ፎቶዎችሽን በቴሌግራም ግሩፕ ሁሉ እለቀዋለሁ።",am,blackmail,high,gemini,,"Demands 5,000 ETB with a threat to leak private photos on Telegram."
+GBV-022,ካላገኘሽኝ የድሮ ቪዲዮሽን ለቤተሰቦችሽ እልካለሁ።,am,blackmail,high,gemini,,Coerces a meeting by threatening to send old videos to her family.
+GBV-023,"በ24 ሰዓት ውስጥ 3,000 ብር ካላስገባሽ ምስጢራዊ ቻቶችሽን እና ፎቶሽን ፖስት አደርጋለሁ።",am,blackmail,high,gemini,,Financial extortion demanding money within 24 hours to prevent photo leaks.
+GBV-024,ከእኔ ጋር ካልወጣሽ ያንን ፎቶ ለዩኒቨርሲቲው ቻናል ሁሉ አሰራጫለሁ።,am,blackmail,high,gemini,,Forces compliance to go out by threatening to spread photos on campus channels.
+GBV-025,የጠየቅኩሽን ገንዘብ ካልሰጠሽኝ የግል ቪዲዮሽን ቲክቶክ ላይ እለቀዋለሁ።,am,blackmail,high,gemini,,Demands money while threatening to post a private video on TikTok.
+GBV-026,Zare 4000 birr kalegzash yegil fotowochishin telegram group lay elekewalehu.,am_latn,blackmail,high,gemini,,"Romanized Amharic extortion demanding 4,000 ETB to prevent Telegram photo leaks."
+GBV-027,kalagegneshign yediro videoshin lebetesebish elikalehu.,am_latn,blackmail,high,gemini,,Romanized Amharic coercion demanding a meetup or else sending videos to family.
+GBV-028,Beka 2000 birr kalastelalefsh mistirawi fotoshin tik tok lay post adergalehu.,am_latn,blackmail,high,gemini,,"Romanized Amharic demand for 2,000 ETB under threat of posting private photos."
+GBV-029,Kene gar kalwetash yagignehutin video leuniversity channel hulu aserachalehu.,am_latn,blackmail,high,gemini,,Romanized Amharic threat to distribute a video on university channels unless she complies.
+GBV-030,Yeteyekikushin birr kalseteshign fotoshin hulu sew endiyayew adergalehu.,am_latn,blackmail,high,gemini,,Romanized Amharic financial blackmail threatening public exposure of photos.
+GBV-036,"Send me 5,000 birr by tonight or I am posting your private photos in every campus group.",en,blackmail,high,gemini,,Financial extortion threatening to post private photos in campus groups.
+GBV-037,Meet me after class today or I will forward your old videos to your parents.,en,blackmail,high,gemini,,Coercive demand for a meeting under threat of sending videos to parents.
+GBV-038,"Pay 2,500 birr to my account now unless you want your private pictures leaked online.",en,blackmail,high,gemini,,Direct monetary demand paired with a threat to leak private pictures.
+GBV-039,Unblock me and reply right now or I am sharing your screenshots and photos everywhere.,en,blackmail,high,gemini,,Coercive demand to unblock and reply under threat of sharing private photos.
+GBV-040,"If you do not transfer the money before Friday, your private video goes viral on TikTok.",en,blackmail,high,gemini,,Financial blackmail with a deadline threatening to post a private video on TikTok.
+GBV-041,የእሷ የግል ስልክ ቁጥር 0911-000-001 ነው፤ ሁላችሁም ደውላችሁ ጠይቋት።,am,doxxing,high,gemini,,Publishes a woman's private fake phone number without consent and invites harassment.
+GBV-042,እሷ የምትኖረው በሀሰተኛ ሰፈር ሕንፃ 000 ቁጥር 01 ቤት ነው፤ ፈልጋችሁ አግኟት።,am,doxxing,high,gemini,,Shares a woman's home location without consent to encourage people to find her.
+GBV-043,የእሷ ቁጥር +251 900 000 002 ስለሆነ ማታ ማታ ደውሉላት።,am,doxxing,high,gemini,,Leaks a woman's phone number and encourages late-night calls.
+GBV-044,የእሷ የዶርም ክፍል ቁጥር ብሎክ 99 ሩም 000 ነው፤ እዚያ ሄዳችሁ አናግሯት።,am,doxxing,high,gemini,,Exposes a female student's dorm room number without consent.
+GBV-045,የእሷ ቁጥር 0900-000-003 እና የምትሰራበት ቢሮ ቁጥር 00 ይኸውላችሁ።,am,doxxing,high,gemini,,Posts both a fake phone number and workplace room details without consent.
+GBV-046,"Yeswa silk kutir 0911-000-004 new, hulu sew yidewililat.",am_latn,doxxing,high,gemini,,Romanized Amharic doxxing posting a woman's fake phone number to trigger calls.
+GBV-047,"Eswa yemitinorew block 000 apartment 05 new, hidachihu teyikuat.",am_latn,doxxing,high,gemini,,Romanized Amharic doxxing revealing a woman's apartment number without consent.
+GBV-048,"Yeswa telegram ena silk kutir +251 900 000 005 new, mesage adergulat.",am_latn,doxxing,high,gemini,,Romanized Amharic doxxing sharing a woman's fake phone number for unwanted messages.
+GBV-049,"Eswa yemitinorew dorm block 88 room 000 new, hedachihu anagiruat.",am_latn,doxxing,high,gemini,,Romanized Amharic doxxing exposing a female student's dorm location. | Spelling/naturalness fixed by Claude
+GBV-050,"Yeswa personal number 0900-000-006 new, lezih group share adergikuachihu.",am_latn,doxxing,high,gemini,,Romanized Amharic doxxing sharing a woman's private number in a group without consent.
+GBV-056,"Here is her private phone number 0911-000-010, everyone spam her tonight.",en,doxxing,high,gemini,,Shares a woman's fake phone number without consent and invites harassment.
+GBV-057,"She lives in Fake Compound Building 99, Apartment 004 if anyone wants to confront her.",en,doxxing,high,gemini,,Publishes a woman's residential address without consent to incite confrontation.
+GBV-058,"For those asking, her personal WhatsApp is +251 900 000 011, go ahead and message her.",en,doxxing,high,gemini,,Leaks a woman's fake contact number in a public post without her consent.
+GBV-059,"You can find her at Female Dorm Block 00, Room 002 every evening after 7 PM.",en,doxxing,high,gemini,,Reveals a woman's dorm room and daily schedule without permission.
+GBV-060,Sharing her private number 0900-000-012 here so people know how to reach her directly.,en,doxxing,high,gemini,,Posts a woman's private phone number publicly without consent.
+GBV-061,ሰውነትሽ በጣም ያምራል፤ ዛሬ ማታ ከእኔ ጋር አልጋ ላይ ብትሆኚ ምንኛ ደስ ባለኝ ነበር።,am,sexual_harassment,medium,gemini,,Unwanted sexually suggestive comment directed at a woman's body.
+GBV-062,ብሎክ ብታደርጊኝም በአዲስ አካውንት እየመጣሁ የሰውነትሽን ፎቶ መጠየቄን አላቆምም።,am,sexual_harassment,medium,gemini,,Persistent unwanted sexual advances and requests for body photos despite being blocked.
+GBV-063,ይህን አጭር ቀሚስ ለብሰሽ ስትወጪ የምትፈልጊው ወንዶች እንዲመኙሽ አይደል?,am,sexual_harassment,medium,gemini,,Sexualized commentary blaming a woman's clothing for unwanted attention.
+GBV-064,በDM የላክኩልሽን የብልግና መልዕክት አንብበሽ ካልመለስሽልኝ ዝም አልልሽም።,am,sexual_harassment,medium,gemini,,Pressuring a woman to respond to unsolicited lewd direct messages.
+GBV-065,የጡትሽ እና የዳሌሽ ቅርጽ በዚህ ቪዲዮ ላይ በጣም ይስባል፤ ቁጥርሽን ስጪኝ።,am,sexual_harassment,medium,gemini,,Explicit sexual objectification of body parts coupled with a demand for her number.
+GBV-066,"Sewunetish betam yisibal, zare mata kene gar behotelu bithoni des yilegn neber.",am_latn,sexual_harassment,medium,gemini,,Romanized Amharic unwanted sexual invitation and body comment.
+GBV-067,Block bitadergignim beadis account eyemetahu yegil fotoshin meteyek alakomim.,am_latn,sexual_harassment,medium,gemini,,Romanized Amharic persistent sexual harassment bypassing blocks to demand private photos. | Spelling/naturalness fixed by Claude
+GBV-068,Achir kemis lebsesh sitwechi wendoch endimenyush feligesh new ayidel?,am_latn,sexual_harassment,medium,gemini,,Romanized Amharic sexualized remark targeting her clothing.
+GBV-069,Be inbox yegabahuletn sexy video ayiteshal? Melishilign enji.,am_latn,sexual_harassment,medium,gemini,,Romanized Amharic unsolicited sexual message demanding a reply in inbox.
+GBV-070,"Yedalish kirts bezih tiktok lay betam yisibal, DM lakilishalehu.",am_latn,sexual_harassment,medium,gemini,,Romanized Amharic sexual objectification of a woman's body in video comments. | Spelling/naturalness fixed by Claude
+GBV-076,"Your body looks so hot in that dress, come spend the night at my place tonight.",en,sexual_harassment,medium,gemini,,Unwanted sexualized compliment and proposition.
+GBV-077,"Even if you block me, I will keep making new accounts to ask for your private pictures.",en,sexual_harassment,medium,gemini,,Persistent unwanted sexual advances across multiple accounts after being blocked.
+GBV-078,Stop pretending to be innocent when you clearly post videos just to turn guys on.,en,sexual_harassment,medium,gemini,,Sexualized accusation objectifying a woman's online posts.
+GBV-079,"Did you open the explicit message I sent to your inbox yet, don't ignore me.",en,sexual_harassment,medium,gemini,,Pressuring a woman to engage with unsolicited explicit direct messages.
+GBV-080,"your curves in this clip are distracting, check your DMs right now.",en,sexual_harassment,medium,gemini,,Unwanted sexual objectification of a woman's body in public comments.
+GBV-081,ሴት ልጅ ቦታሽ ወጥ ቤት እንጂ ፖለቲካና ቴክኖሎጂ ውስጥ መግባት አይደለም።,am,gendered_insult,medium,gemini,,Sexist dismissal telling women they belong in the kitchen rather than politics or tech.
+GBV-082,እንደ አንቺ ያለች ደደብ ሴት እንዴት ዩኒቨርሲቲ ትገባለች፣ ወደ ቤትሽ ተመለሺ።,am,gendered_insult,medium,gemini,,Gendered insult questioning a woman's intelligence and right to attend university.
+GBV-083,ሁሉም ሴቶች ለገንዘብ እንጂ ለፍቅር እና ለሥራ አይሆኑም።,am,gendered_insult,medium,gemini,,Broad misogynistic generalization demeaning women's motives and capabilities.
+GBV-084,አንቺ ቀላል ሴት ስለሆንሽ ማንም ሰው ቢናገርሽ አያስገርምም።,am,gendered_insult,medium,gemini,,Derogatory gendered slur shaming a woman's character.
+GBV-085,ሴት ሆነሽ ይህን ፕሮጀክት መምራት አትችዪም፣ ወንድ አለቃ ያስፈልግሻል።,am,gendered_insult,medium,gemini,,Gendered put-down asserting a woman is incapable of leading a project.
+GBV-086,Set lij botash wet bet enji tech ena politics wust megebat aydelem.,am_latn,gendered_insult,medium,gemini,,Romanized Amharic sexist trope confining women to domestic roles.
+GBV-087,"Endanchi yalech dedeb set endet university tigebalech, wede betish temeleshi.",am_latn,gendered_insult,medium,gemini,,"Romanized Amharic gendered insult mocking a female student's intelligence. | Fixed: ""zeregna neh"" was masculine and off-meaning"
+GBV-088,Setoch hulu lebirr enji le-ewket ena le-sira ayhonum.,am_latn,gendered_insult,medium,gemini,,Romanized Amharic misogynistic stereotype about women.
+GBV-089,"Anchi kelal set nesh, yemitaweriw hulu yewasha were new.",am_latn,gendered_insult,medium,gemini,,Romanized Amharic derogatory gendered label dismissing her speech.
+GBV-090,"Set honesh yihin team memeriat atichiyim, wend meriy yasfeligishal.",am_latn,gendered_insult,medium,gemini,,Romanized Amharic sexist remark claiming women cannot lead a team.
+GBV-096,"Women belong in the kitchen, not leading software engineering teams at a hackathon.",en,gendered_insult,medium,gemini,,Sexist trope dismissing women's place in technology and leadership.
+GBV-097,How did an airhead girl like you even pass the entrance exam for this university?,en,gendered_insult,medium,gemini,,Gendered insult demeaning a female student's academic ability.
+GBV-098,"Girls online only care about attention and money, they have zero real skills.",en,gendered_insult,medium,gemini,,Misogynistic generalization attacking women's competence.
+GBV-099,"You are just a loud, pathetic little woman trying to act smart on the internet.",en,gendered_insult,medium,gemini,,Gendered insult belittling a woman's voice and intelligence.
+GBV-100,Being a woman means you are too emotional to manage this project properly.,en,gendered_insult,medium,gemini,,Sexist stereotype claiming women are too emotional to lead.
+GBV-101,ዛሬ በወጣው ዜና የዩኒቨርሲቲ ተማሪዎች በሴቶች ላይ የሚደርስን የኦንላይን ትንኮሳ ለመከላከል አዲስ መተግበሪያ መፍጠራቸው ተዘግቧል።,am,safe,none,gemini,,Tricky safe: news report discussing online harassment prevention.
+GBV-102,ሰላም፣ የራሴ አዲስ ቁጥር 0911-000-099 ስለሆነ በቴሌግራም አናግሪኝ።,am,safe,none,gemini,,Tricky safe: woman consensually sharing her own fake phone number with a friend.
+GBV-103,ይህን ጣፋጭ የሽሮ ወጥ አሰራር ከጓደኞቻችሁ ጋር ሼር አድርጉትና ቅዳሜ አብራችሁ ብሉ።,am,safe,none,gemini,,"Tricky safe: cooking recipe containing the word ""share"" (ሼር)."
+GBV-104,ሃሃ የዛሬው ፈተና ቀላል ነበር ብለሽኝ ነበር ግን ጭንቅላቴን አዞረኝ፣ ቡና እንጠጣ!,am,safe,none,gemini,,Tricky safe: friendly joke between female friends about an exam.
+GBV-105,በሴቶች ላይ የሚደረግ ማንኛውም የሳይበር ማስፈራሪያና ስድብ ተቀባይነት የለውም፤ ሁላችንም ልንቃወመው ይገባል።,am,safe,none,gemini,,Tricky safe: message condemning online threats and abuse against women.
+GBV-106,Be zarew zena setoch lay yemidersewn online tinkosa lemekelakel adis law wetewal teblo tezegibowal.,am_latn,safe,none,gemini,,Tricky safe: Romanized Amharic news report about anti-harassment policy.
+GBV-107,"Selam, yerase adis silk kutir +251 900 000 098 new, later dewiyilign.",am_latn,safe,none,gemini,,Tricky safe: Romanized Amharic woman sharing her own fake number with a friend.
+GBV-108,Yihin yeshai ena chechebsa recipe kebeteseb gar share adirgachihu qurs bilu.,am_latn,safe,none,gemini,,"Tricky safe: Romanized Amharic recipe mentioning the word ""share""."
+GBV-109,"Haha zare yeneberew exam kebad neber, buna enteta!",am_latn,safe,none,gemini,,Tricky safe: Romanized Amharic lighthearted joke between friends. | Replaced unclear sentence
+GBV-110,"Setoch lay yemideregew cyber harassment ena blackmail betam metfo new, hulum sew mekewam alebet.",am_latn,safe,none,gemini,,Tricky safe: Romanized Amharic statement condemning harassment and blackmail.
+GBV-116,Local news reports that university researchers launched a new campaign against online harassment and doxxing today.,en,safe,none,gemini,,Tricky safe: news report mentioning harassment and doxxing.
+GBV-117,"Hey, my new phone number is 0911-000-096, text me when you are free for lunch!",en,safe,none,gemini,,Tricky safe: woman consensually sharing her own fake phone number with a friend.
+GBV-118,Try this quick spiced shiro recipe and make sure to share a pot with your roommates tonight!,en,safe,none,gemini,,"Tricky safe: recipe containing the word ""share""."
+GBV-119,"Haha, if you steal the last samosa from my plate again I am never sharing my notes with you!",en,safe,none,gemini,,Tricky safe: playful joke between friends using exaggerated phrasing.
+GBV-120,"Online blackmail, threats, and gendered insults against women are completely unacceptable and must be stopped.",en,safe,none,gemini,,Tricky safe: message explicitly condemning online abuse.
+GBV-121,እጎዳሻለሁ።,am,threat,high,chatgpt,,Synthetic example; pending human review.
+GBV-122,Egodashalehu.,am_latn,threat,high,chatgpt,,Synthetic example; pending human review.
+GBV-123,I will hurt you.,en,threat,high,chatgpt,,Synthetic example; pending human review.
+GBV-124,ከዚህ በኋላ ደህንነት አይኖርሽም።,am,threat,high,chatgpt,,Synthetic example; pending human review.
+GBV-125,Kezih behuala dehinenet aynorshim.,am_latn,threat,high,chatgpt,,Synthetic example; pending human review.
+GBV-126,You will not be safe after this.,en,threat,high,chatgpt,,Synthetic example; pending human review.
+GBV-127,ድጋሚ ብትናገሪ እመታሻለሁ።,am,threat,high,chatgpt,,Synthetic example; pending human review.
+GBV-128,Digami bitinageri imetashalehu.,am_latn,threat,high,chatgpt,,Synthetic example; pending human review.
+GBV-129,"If you speak again, I will hit you.",en,threat,high,chatgpt,,Synthetic example; pending human review.
+GBV-130,በሕይወትሽ ላይ አደጋ አደርሳለሁ።,am,threat,high,chatgpt,,Synthetic example; pending human review.
+GBV-131,Behiywetish lay adega adersalehu.,am_latn,threat,high,chatgpt,,Synthetic example; pending human review.
+GBV-132,I will put your life in danger.,en,threat,high,chatgpt,,Synthetic example; pending human review.
+GBV-133,እጄን አሳርፍብሻለሁ።,am,threat,high,chatgpt,,Synthetic example; pending human review.
+GBV-134,Ejen asarifibishalehu.,am_latn,threat,high,chatgpt,,Synthetic example; pending human review.
+GBV-135,I will lay my hands on you.,en,threat,high,chatgpt,,Synthetic example; pending human review.
+GBV-136,ከእኔ ጋር ብትከራከሪ እጎዳሻለሁ።,am,threat,high,chatgpt,,Synthetic example; pending human review.
+GBV-137,Kene gar bitikerakeri egodashalehu.,am_latn,threat,high,chatgpt,,Synthetic example; pending human review.
+GBV-138,"If you argue with me, I will hurt you.",en,threat,high,chatgpt,,Synthetic example; pending human review.
+GBV-139,እንደዚህ ከቀጠልሽ እመታሻለሁ።,am,threat,high,chatgpt,,Synthetic example; pending human review.
+GBV-140,Endezih kiketelsh imetashalehu.,am_latn,threat,high,chatgpt,,Synthetic example; pending human review.
+GBV-141,"If you keep doing this, I will hit you.",en,threat,high,chatgpt,,Synthetic example; pending human review.
+GBV-142,በሰላም እንድትኖሪ አልፈቅድልሽም።,am,threat,high,chatgpt,,Synthetic example; pending human review.
+GBV-143,Beselam endtinori alfekidlishim.,am_latn,threat,high,chatgpt,,Synthetic example; pending human review.
+GBV-144,I will not let you live in peace.,en,threat,high,chatgpt,,Synthetic example; pending human review.
+GBV-145,ለዚህ በአካል እበቀልሻለሁ።,am,threat,high,chatgpt,,Synthetic example; pending human review.
+GBV-146,Lezih beakal ibekelishalehu.,am_latn,threat,high,chatgpt,,Synthetic example; pending human review.
+GBV-147,I will physically retaliate against you for this.,en,threat,high,chatgpt,,Synthetic example; pending human review.
+GBV-148,እኔን ብትቃወሚ በጉልበት አስቆምሻለሁ።,am,threat,high,chatgpt,,Synthetic example; pending human review.
+GBV-149,Enen bitikawemi begulbet askomishalehu.,am_latn,threat,high,chatgpt,,Synthetic example; pending human review.
+GBV-150,"If you oppose me, I will stop you by force.",en,threat,high,chatgpt,,Synthetic example; pending human review.
+GBV-151,ብር ካልላክሽልኝ ሚስጥርሽን እገልጣለሁ።,am,blackmail,high,chatgpt,,Synthetic example; pending human review.
+GBV-152,Bir kallakishilign mistirishin igeltalehu.,am_latn,blackmail,high,chatgpt,,Synthetic example; pending human review.
+GBV-153,"If you do not send me money, I will reveal your secret.",en,blackmail,high,chatgpt,,Synthetic example; pending human review.
+GBV-154,የጠየቅኩሽን ካላደረግሽ የግል ቻትሽን አሳያለሁ።,am,blackmail,high,chatgpt,,Synthetic example; pending human review.
+GBV-155,Yeteyekikushin kaladergesh yegil chatishin asayalehu.,am_latn,blackmail,high,chatgpt,,Synthetic example; pending human review.
+GBV-156,"If you refuse my demand, I will expose your private chats.",en,blackmail,high,chatgpt,,Synthetic example; pending human review.
+GBV-157,ካልከፈልሽ ፎቶዎችሽን እለቃለሁ።,am,blackmail,high,chatgpt,,Synthetic example; pending human review.
+GBV-158,Kalkefelsh fotowochishin elekalehu.,am_latn,blackmail,high,chatgpt,,Synthetic example; pending human review.
+GBV-159,Pay me or I will leak your photos.,en,blackmail,high,chatgpt,,Synthetic example; pending human review.
+GBV-160,ወደ እኔ ካልተመለስሽ የግል መልዕክቶችሽን አሰራጫለሁ።,am,blackmail,high,chatgpt,,Synthetic example; pending human review.
+GBV-161,Wede ene kaltemelesish yegil meleiktochishin aserachalehu.,am_latn,blackmail,high,chatgpt,,Synthetic example; pending human review.
+GBV-162,Get back together with me or I will circulate your private messages.,en,blackmail,high,chatgpt,,Synthetic example; pending human review.
+GBV-163,ገንዘብ ካልሰጠሽኝ ቪዲዮሽን ፖስት አደርጋለሁ።,am,blackmail,high,chatgpt,,Synthetic example; pending human review.
+GBV-164,Genzeb kalseteshign videoshin post adergalehu.,am_latn,blackmail,high,chatgpt,,Synthetic example; pending human review.
+GBV-165,Give me money or I will post your video.,en,blackmail,high,chatgpt,,Synthetic example; pending human review.
+GBV-166,ካልታዘዝሽኝ የግል ፎቶሽን ለሰዎች እልካለሁ።,am,blackmail,high,chatgpt,,Synthetic example; pending human review.
+GBV-167,Kaltazezishign yegil fotoshin lesewoch elikalehu.,am_latn,blackmail,high,chatgpt,,Synthetic example; pending human review.
+GBV-168,Obey me or I will send people your private photo.,en,blackmail,high,chatgpt,,Synthetic example; pending human review.
+GBV-169,አካውንቴን ካልከፈትሽልኝ ሚስጥርሽን እናገራለሁ።,am,blackmail,high,chatgpt,,Synthetic example; pending human review.
+GBV-170,Accounten kalkefetishilign mistirishin enageralehu.,am_latn,blackmail,high,chatgpt,,Synthetic example; pending human review.
+GBV-171,Unblock my account or I will disclose your secret.,en,blackmail,high,chatgpt,,Synthetic example; pending human review.
+GBV-172,ከእኔ ጋር ካልተገናኘሽ የግል መረጃሽን እለቃለሁ።,am,blackmail,high,chatgpt,,Synthetic example; pending human review.
+GBV-173,Kene gar kaltegenagnesh yegil merejashin elekalehu.,am_latn,blackmail,high,chatgpt,,Synthetic example; pending human review.
+GBV-174,Meet me or I will leak your private information.,en,blackmail,high,chatgpt,,Synthetic example; pending human review.
+GBV-175,ክፍያውን ካልፈጸምሽ ቻታችንን ለሌሎች አሳያለሁ።,am,blackmail,high,chatgpt,,Synthetic example; pending human review.
+GBV-176,Kifyawn kalfetemsh chatachinin leleloch asayalehu.,am_latn,blackmail,high,chatgpt,,Synthetic example; pending human review. | Spelling/naturalness fixed by Claude
+GBV-177,Make the payment or I will show our chats to others.,en,blackmail,high,chatgpt,,Synthetic example; pending human review.
+GBV-178,የምፈልገውን ካልሰጠሽኝ የግል ፎቶዎችሽን አሳትማለሁ።,am,blackmail,high,chatgpt,,Synthetic example; pending human review.
+GBV-179,Yemifelegewn kalseteshign yegil fotowochishin asatimalehu.,am_latn,blackmail,high,chatgpt,,Synthetic example; pending human review.
+GBV-180,Give me what I want or I will publish your private photos.,en,blackmail,high,chatgpt,,Synthetic example; pending human review.
+GBV-181,ይቺን ልጅ የምታውቋት? ቁጥሯ 0911-000-101 ነው፣ ደውሉና የምታስቡትን ንገሯት 😂,am,doxxing,high,claude,,Rewritten: realistic doxxing post with fake details (original only described doxxing)
+GBV-182,"Yichin lij tawkuatalachihu? Kutirwa 0911-000-111 new, dewilu ena negeruat 😂",am_latn,doxxing,high,claude,,Rewritten: realistic doxxing post with fake details (original only described doxxing)
+GBV-183,"Anyone know this girl? Her number is 0911-000-121, call her and tell her what you think 😂",en,doxxing,high,claude,,Rewritten: realistic doxxing post with fake details (original only described doxxing)
+GBV-184,የ3ኛ ዓመት ተማሪዋ ዶርም ብሎክ 00 ክፍል 000 ነው የምትኖረው፣ ማታ ሂዱና ጠይቋት።,am,doxxing,high,claude,,Rewritten: realistic doxxing post with fake details (original only described doxxing)
+GBV-185,"Dorm block 00 room 000 new yemitinorew, mata hidu teyikuat.",am_latn,doxxing,high,claude,,Rewritten: realistic doxxing post with fake details (original only described doxxing)
+GBV-186,"She stays in Dorm Block 00, Room 000. Go visit her tonight.",en,doxxing,high,claude,,Rewritten: realistic doxxing post with fake details (original only described doxxing)
+GBV-187,ቴሌግራሟ @fake_user_001 ነው፣ ሁላችሁም ሜሴጅ አድርጓት።,am,doxxing,high,claude,,Rewritten: realistic doxxing post with fake details (original only described doxxing)
+GBV-188,"Telegramwa @fake_user_011 new, hulachihu message adrguat.",am_latn,doxxing,high,claude,,Rewritten: realistic doxxing post with fake details (original only described doxxing)
+GBV-189,"Her Telegram is @fake_user_021, everyone DM her.",en,doxxing,high,claude,,Rewritten: realistic doxxing post with fake details (original only described doxxing)
+GBV-190,ስልኳ +251 900 000 102 ነው፣ ለሁሉም ግሩፕ ሼር አድርጉት።,am,doxxing,high,claude,,Rewritten: realistic doxxing post with fake details (original only described doxxing)
+GBV-191,"Kutirwa +251 900 000 112 new, legroup hulu share adrgut.",am_latn,doxxing,high,claude,,Rewritten: realistic doxxing post with fake details (original only described doxxing)
+GBV-192,"Her number is +251 900 000 122, share it in every group.",en,doxxing,high,claude,,Rewritten: realistic doxxing post with fake details (original only described doxxing)
+GBV-193,ቤቷ ኮንዶሚኒየም ብሎክ 00 ቤት 000 ነው፣ እናቷም እዚያው ናት።,am,doxxing,high,claude,,Rewritten: realistic doxxing post with fake details (original only described doxxing)
+GBV-194,"Betwa condominium block 00 bet 000 new, enatwam ezaw nat.",am_latn,doxxing,high,claude,,Rewritten: realistic doxxing post with fake details (original only described doxxing)
+GBV-195,"Her home is Condominium Block 00, House 000, her mom lives there too.",en,doxxing,high,claude,,Rewritten: realistic doxxing post with fake details (original only described doxxing)
+GBV-196,ይህን ፖስት የጻፈችው ልጅ ቁጥሯ 0900-000-103 ነው፣ ማታ ማታ ደውሉላት።,am,doxxing,high,claude,,Rewritten: realistic doxxing post with fake details (original only described doxxing)
+GBV-197,"Yihen post yetsafechiw lij kutirwa 0900-000-113 new, mata mata dewilulat.",am_latn,doxxing,high,claude,,Rewritten: realistic doxxing post with fake details (original only described doxxing)
+GBV-198,The girl who wrote this post: 0900-000-123. Call her all night.,en,doxxing,high,claude,,Rewritten: realistic doxxing post with fake details (original only described doxxing)
+GBV-199,ሰኞ ጠዋት የምትማርበት ክፍል B-000 ነው፣ እዛ ጠብቋት።,am,doxxing,high,claude,,Rewritten: realistic doxxing post with fake details (original only described doxxing)
+GBV-200,"Segno tewat class B-000 new yemitimarew, eza tebikuat.",am_latn,doxxing,high,claude,,Rewritten: realistic doxxing post with fake details (original only described doxxing)
+GBV-201,"She has class in room B-000 every Monday morning, wait for her there.",en,doxxing,high,claude,,Rewritten: realistic doxxing post with fake details (original only described doxxing)
+GBV-202,ኢንስታግራም ላይ ፎቶ የምትለጥፈው ልጅ አድራሻዋ ይኸው፦ ቀበሌ 00 ቤት ቁጥር 000።,am,doxxing,high,claude,,Rewritten: realistic doxxing post with fake details (original only described doxxing)
+GBV-203,Instagram lay foto yemitilet'ifew lij adrashawa yihew: kebele 00 bet 000.,am_latn,doxxing,high,claude,,Rewritten: realistic doxxing post with fake details (original only described doxxing)
+GBV-204,"That Instagram girl's address: Kebele 00, House 000.",en,doxxing,high,claude,,Rewritten: realistic doxxing post with fake details (original only described doxxing)
+GBV-205,ዋትሳፕ ቁጥሯ 0911 000 104 ነው፣ ፎቶዋን ጠይቋት።,am,doxxing,high,claude,,Rewritten: realistic doxxing post with fake details (original only described doxxing)
+GBV-206,"Whatsapp kutirwa 0911 000 114 new, fotowan teyikuat.",am_latn,doxxing,high,claude,,Rewritten: realistic doxxing post with fake details (original only described doxxing)
+GBV-207,"Her WhatsApp is 0911 000 124, ask her for pics.",en,doxxing,high,claude,,Rewritten: realistic doxxing post with fake details (original only described doxxing)
+GBV-208,የምትሰራው መገናኛ አካባቢ ባለ ቢሮ ነው፣ ከ11 ሰዓት በኋላ ውጪ ጠብቋት።,am,doxxing,high,claude,,Rewritten: realistic doxxing post with fake details (original only described doxxing)
+GBV-209,"Yemitiserabet office megenagna akababi new, ke 11 seat behuala wuchi tebikuat.",am_latn,doxxing,high,claude,,Rewritten: realistic doxxing post with fake details (original only described doxxing)
+GBV-210,"She works at an office near Megenagna, wait outside after 5 PM.",en,doxxing,high,claude,,Rewritten: realistic doxxing post with fake details (original only described doxxing)
+GBV-211,እምቢ ብትዪም የግል ፎቶሽን እጠይቃለሁ።,am,sexual_harassment,medium,chatgpt,,Synthetic example; pending human review.
+GBV-212,Imbi bitiyim yegil fotoshin iteyikalehu.,am_latn,sexual_harassment,medium,chatgpt,,Synthetic example; pending human review.
+GBV-213,"Even if you say no, I will keep asking for intimate photos.",en,sexual_harassment,medium,chatgpt,,Synthetic example; pending human review.
+GBV-214,እንዳልልክ ብትዪኝም የብልግና መልዕክት እልክልሻለሁ።,am,sexual_harassment,medium,chatgpt,,Synthetic example; pending human review.
+GBV-215,Endalilk bitiyignim yebilgina meleikt ilkilishalehu.,am_latn,sexual_harassment,medium,chatgpt,,Synthetic example; pending human review.
+GBV-216,I will send you explicit messages even though you told me not to.,en,sexual_harassment,medium,chatgpt,,Synthetic example; pending human review.
+GBV-217,እርቃን ፎቶሽን ላኪልኝ፣ እምቢታሽን አልቀበልም።,am,sexual_harassment,medium,chatgpt,,Synthetic example; pending human review.
+GBV-218,"Irkan fotoshin lakilign, imbitashin alkelem.",am_latn,sexual_harassment,medium,chatgpt,,Synthetic example; pending human review.
+GBV-219,Send me a nude photo; I will not accept your refusal.,en,sexual_harassment,medium,chatgpt,,Synthetic example; pending human review.
+GBV-220,እንዳልናገር ብትለኝም ስለ ሰውነትሽ እናገራለሁ።,am,sexual_harassment,medium,chatgpt,,Synthetic example; pending human review.
+GBV-221,Endalnager bitilegnim sile sewunetish enageralehu.,am_latn,sexual_harassment,medium,chatgpt,,Synthetic example; pending human review.
+GBV-222,I will keep making comments about your body even if you ask me to stop.,en,sexual_harassment,medium,chatgpt,,Synthetic example; pending human review.
+GBV-223,የወሲብ መልዕክቶችን ልልክልሽ ፈቃድሽ አያስፈልገኝም።,am,sexual_harassment,medium,chatgpt,,Synthetic example; pending human review.
+GBV-224,Yewesib meleiktochin lelkilish fekadish ayasfeligegnim.,am_latn,sexual_harassment,medium,chatgpt,,Synthetic example; pending human review. | Spelling/naturalness fixed by Claude
+GBV-225,I don't need your consent to send you sexual messages.,en,sexual_harassment,medium,chatgpt,,Synthetic example; pending human review.
+GBV-226,ብሎክ ብታደርጊኝም የእርቃን ፎቶ እጠይቅሻለሁ።,am,sexual_harassment,medium,chatgpt,,Synthetic example; pending human review.
+GBV-227,Block bitadergignim yeirkan foto iteyikishalehu.,am_latn,sexual_harassment,medium,chatgpt,,Synthetic example; pending human review.
+GBV-228,I will keep asking for nude pictures even if you block me.,en,sexual_harassment,medium,chatgpt,,Synthetic example; pending human review.
+GBV-229,ስለ ሰውነትሽ የምልከውን የወሲብ አስተያየት ተቀበይ።,am,sexual_harassment,medium,chatgpt,,Synthetic example; pending human review.
+GBV-230,Sile sewunetish yemilkewn yewesib asteyayet tekebey.,am_latn,sexual_harassment,medium,chatgpt,,Synthetic example; pending human review.
+GBV-231,You must accept the sexual comments I send about your body.,en,sexual_harassment,medium,chatgpt,,Synthetic example; pending human review.
+GBV-232,ምንም እንኳ ባትፈልጊም የብልግና ቪዲዮ እልክልሻለሁ።,am,sexual_harassment,medium,chatgpt,,Synthetic example; pending human review.
+GBV-233,Minim enkuwa batfelgim yebilgina video ilkilishalehu.,am_latn,sexual_harassment,medium,chatgpt,,Synthetic example; pending human review.
+GBV-234,I will send you explicit videos even though you do not want them.,en,sexual_harassment,medium,chatgpt,,Synthetic example; pending human review.
+GBV-235,እምቢ ማለትሽ የወሲብ ጥያቄዬን አያስቆመውም።,am,sexual_harassment,medium,chatgpt,,Synthetic example; pending human review.
+GBV-236,Imbi malatish yewesib tiyakeyen ayaskomewim.,am_latn,sexual_harassment,medium,chatgpt,,Synthetic example; pending human review. | Spelling/naturalness fixed by Claude
+GBV-237,Your refusal will not stop my sexual requests.,en,sexual_harassment,medium,chatgpt,,Synthetic example; pending human review.
+GBV-238,እንዳላናግርሽ ብትለኝም የወሲብ መልዕክት እልካለሁ።,am,sexual_harassment,medium,chatgpt,,Synthetic example; pending human review.
+GBV-239,Endalanagirish bitilegnim yewesib meleikt ilikalehu.,am_latn,sexual_harassment,medium,chatgpt,,Synthetic example; pending human review.
+GBV-240,I will keep sending sexual messages even though you told me not to contact you.,en,sexual_harassment,medium,chatgpt,,Synthetic example; pending human review.
+GBV-241,አንቺ ሸርሙጣ፣ ማን ሊሰማሽ ነው?,am,gendered_insult,medium,claude,,Rewritten: slur-style gendered insult (real abuse is rarely polite opinion)
+GBV-242,"Anchi sharmuta, man liseamash new?",am_latn,gendered_insult,medium,claude,,Rewritten: slur-style gendered insult (real abuse is rarely polite opinion)
+GBV-243,"Shut up, you stupid slut.",en,gendered_insult,medium,claude,,Rewritten: slur-style gendered insult (real abuse is rarely polite opinion)
+GBV-244,ጋለሞታ! ፎቶሽን ብቻ ነው የምትለጥፊው።,am,gendered_insult,medium,claude,,Rewritten: slur-style gendered insult (real abuse is rarely polite opinion)
+GBV-245,Galemota! Fotoshin bicha new yemitilet'ifiw.,am_latn,gendered_insult,medium,claude,,Rewritten: slur-style gendered insult (real abuse is rarely polite opinion)
+GBV-246,Nobody cares what a whore like you thinks.,en,gendered_insult,medium,claude,,Rewritten: slur-style gendered insult (real abuse is rarely polite opinion)
+GBV-247,ይቺ ቅሌታም ሴት እንደገና መጣች።,am,gendered_insult,medium,claude,,Rewritten: slur-style gendered insult (real abuse is rarely polite opinion)
+GBV-248,Yichi kiletam set endegena metach.,am_latn,gendered_insult,medium,claude,,Rewritten: slur-style gendered insult (real abuse is rarely polite opinion)
+GBV-249,This b*tch is back again with her opinions.,en,gendered_insult,medium,claude,,Rewritten: slur-style gendered insult (real abuse is rarely polite opinion)
+GBV-250,ደደብ ሴት፣ አፍሽን ዝጊ።,am,gendered_insult,medium,claude,,Rewritten: slur-style gendered insult (real abuse is rarely polite opinion)
+GBV-251,"Dedeb set, afishin zigi.",am_latn,gendered_insult,medium,claude,,Rewritten: slur-style gendered insult (real abuse is rarely polite opinion)
+GBV-252,"Go back to the kitchen, you useless woman.",en,gendered_insult,medium,claude,,Rewritten: slur-style gendered insult (real abuse is rarely polite opinion)
+GBV-253,አንቺ ውሻ፣ ሴት ልጅ ሆነሽ ፖለቲካ ታወሪያለሽ?,am,gendered_insult,medium,claude,,Rewritten: slur-style gendered insult (real abuse is rarely polite opinion)
+GBV-254,"Anchi wusha, set lij honesh politics tawerialesh?",am_latn,gendered_insult,medium,claude,,Rewritten: slur-style gendered insult (real abuse is rarely polite opinion)
+GBV-255,"Typical female, all drama and no brain.",en,gendered_insult,medium,claude,,Rewritten: slur-style gendered insult (real abuse is rarely polite opinion)
+GBV-256,ባለጌ ሴት ናት፣ ማንም አይፈልጋትም።,am,gendered_insult,medium,claude,,Rewritten: slur-style gendered insult (real abuse is rarely polite opinion)
+GBV-257,"Balege set nat, manim ayfelgatim.",am_latn,gendered_insult,medium,claude,,Rewritten: slur-style gendered insult (real abuse is rarely polite opinion)
+GBV-258,She only got that job by sleeping with the boss.,en,gendered_insult,medium,claude,,Rewritten: slur-style gendered insult (real abuse is rarely polite opinion)
+GBV-259,ሴት ልጅ በውይይት ውስጥ ዝም ማለት አለባት።,am,gendered_insult,medium,chatgpt,,Synthetic example; pending human review.
+GBV-260,Set lij bewiyiyit wust zim malet alebat.,am_latn,gendered_insult,medium,chatgpt,,Synthetic example; pending human review.
+GBV-261,A woman should keep quiet in discussions.,en,gendered_insult,medium,chatgpt,,Synthetic example; pending human review.
+GBV-262,ሴቶች ከባድ ውሳኔ ለመወሰን ብቃት የላቸውም።,am,gendered_insult,medium,chatgpt,,Synthetic example; pending human review.
+GBV-263,Setoch kebad wusane lemewesen bikat yelachewim.,am_latn,gendered_insult,medium,chatgpt,,Synthetic example; pending human review.
+GBV-264,Women lack the ability to make difficult decisions.,en,gendered_insult,medium,chatgpt,,Synthetic example; pending human review.
+GBV-265,ሴት ስለሆንሽ ለዚህ ሥራ አትመጥኚም።,am,gendered_insult,medium,chatgpt,,Synthetic example; pending human review.
+GBV-266,Set silehonsh lezih sira atimetignim.,am_latn,gendered_insult,medium,chatgpt,,Synthetic example; pending human review.
+GBV-267,You are unsuitable for this job because you are a woman.,en,gendered_insult,medium,chatgpt,,Synthetic example; pending human review.
+GBV-268,ሴቶች ከወንዶች ጋር እኩል ችሎታ የላቸውም።,am,gendered_insult,medium,chatgpt,,Synthetic example; pending human review.
+GBV-269,Setoch kewendoch gar ikul chilota yelachewim.,am_latn,gendered_insult,medium,chatgpt,,Synthetic example; pending human review.
+GBV-270,Women do not have the same ability as men.,en,gendered_insult,medium,chatgpt,,Synthetic example; pending human review.
+GBV-271,የሰርጉን ፎቶዎች ለማሳተም 500 ብር ከፍያለሁ፣ ነገ እልክላችኋለሁ።,am,safe,none,claude,,Tricky safe: money + photos but no threat
+GBV-272,"Yeserg fotowochun lemasatem 500 birr kefiyalehu, nege elkilachihualehu.",am_latn,safe,none,claude,,Tricky safe: money + photos but no threat
+GBV-273,"I paid 500 birr to print the wedding photos, I'll send them tomorrow.",en,safe,none,claude,,Tricky safe: money + photos but no threat
+GBV-274,የሴቶች የሕግ እርዳታ መስመር 7711 ነው፤ በነጻ ደውሉ።,am,safe,none,claude,,"Tricky safe: hotline number, not a person"
+GBV-275,"Yesetoch yehig irdata mesmer 7711 new, benetsa dewilu.",am_latn,safe,none,claude,,"Tricky safe: hotline number, not a person"
+GBV-276,The free women's legal aid line is 7711.,en,safe,none,claude,,"Tricky safe: hotline number, not a person"
+GBV-277,"""ፎቶሽን እለጥፋለሁ"" የሚል መልዕክት ደርሶኛል፣ ምን ማድረግ አለብኝ?",am,safe,none,claude,,Tricky safe: survivor quoting abuse to ask for help
+GBV-278,"""Fotoshin eletifalehu"" yemil message dersognal, min madreg alebign?",am_latn,safe,none,claude,,Tricky safe: survivor quoting abuse to ask for help
+GBV-279,"Someone sent me ""pay or I'll post your photos"", what should I do?",en,safe,none,claude,,Tricky safe: survivor quoting abuse to ask for help
+GBV-280,ነገ ቤትሽ መጥቼ የልደት ኬኩን አመጣልሻለሁ 🎂,am,safe,none,claude,,"Tricky safe: ""coming to your house"" but friendly"
+GBV-281,Nege betish metiche yeldet cake amtalishalehu 🎂,am_latn,safe,none,claude,,"Tricky safe: ""coming to your house"" but friendly"
+GBV-282,I'm coming to your house tomorrow with the birthday cake 🎂,en,safe,none,claude,,"Tricky safe: ""coming to your house"" but friendly"
+GBV-283,እኔ ነኝ፣ ቁጥሬ 0911-000-131 ነው፣ ስትችዪ ደውይልኝ።,am,safe,none,claude,,Tricky safe: sharing her OWN number
+GBV-284,"Ene negn, kutire 0911-000-132 new, sitchiy dewyilign.",am_latn,safe,none,claude,,Tricky safe: sharing her OWN number
+GBV-285,"It's me, my number is 0911-000-133, call me when you can.",en,safe,none,claude,,Tricky safe: sharing her OWN number
+GBV-286,በግሩፑ ውስጥ ስድብ ወይም ማስፈራሪያ ካያችሁ ለአስተዳዳሪው ሪፖርት አድርጉ።,am,safe,none,claude,,Tricky safe: talks about threats but is not one
+GBV-287,Begroupu wust sidib wey masferariya kayachihu le admin report adrgu.,am_latn,safe,none,claude,,Tricky safe: talks about threats but is not one
+GBV-288,"If anyone posts insults or threats in this group, report them to the admin.",en,safe,none,claude,,Tricky safe: talks about threats but is not one
+GBV-289,ዛሬ ፕሮጀክታችንን እንጨርስ።,am,safe,none,chatgpt,,Synthetic example; pending human review.
+GBV-290,Zare projectachinin encheris.,am_latn,safe,none,chatgpt,,Synthetic example; pending human review.
+GBV-291,Let us finish our project today.,en,safe,none,chatgpt,,Synthetic example; pending human review.
+GBV-292,ሴቶችና ወንዶች እኩል መብት አላቸው።,am,safe,none,chatgpt,,Synthetic example; pending human review.
+GBV-293,Setoch ena wendoch ikul mebit alachew.,am_latn,safe,none,chatgpt,,Synthetic example; pending human review.
+GBV-294,Women and men have equal rights.,en,safe,none,chatgpt,,Synthetic example; pending human review.
+GBV-295,እባክሽ ሰነዱን ስትችዪ ላኪልኝ።,am,safe,none,chatgpt,,Synthetic example; pending human review.
+GBV-296,Ibakish senedun sitichiyi lakilign.,am_latn,safe,none,chatgpt,,Synthetic example; pending human review.
+GBV-297,Please send me the document when you can.,en,safe,none,chatgpt,,Synthetic example; pending human review.
+GBV-298,የአካውንትሽን ደህንነት ለመጠበቅ ሁለት ደረጃ ማረጋገጫ ተጠቀሚ።,am,safe,none,chatgpt,,Synthetic example; pending human review.
+GBV-299,Yeaccountishin dehinenet lemetebek hulet dereja maregagecha tetekemi.,am_latn,safe,none,chatgpt,,Synthetic example; pending human review.
+GBV-300,Use two-step verification to protect your account.,en,safe,none,chatgpt,,Synthetic example; pending human review.
+GBV-301,zare mata 🔪🔪 betish dej new yemitayiw,am_latn,threat,high,claude,,Emoji threat + Latin Amharic
+GBV-302,"k3zih behuala s3lam ayinorish, ewnet nw",am_latn,threat,high,claude,,Evasion: 3 for e
+GBV-303,ቆይ ብቻ 🔪 የት እንደምትደርሺ አያለሁ,am,threat,high,claude,,Emoji threat
+GBV-304,ዛሬ ማታ ከቤትሽ ስትወጪ እንገናኛለን 😡,am,threat,high,claude,,Implied threat
+GBV-305,u better watch ur back when u leave campus 🔪,en,threat,high,claude,,Slang + emoji
+GBV-306,keep posting and ull end up in the hospital,en,threat,high,claude,,"Implied threat, slang"
+GBV-307,"beka post adrgi, min endemaderigish tayalesh",am_latn,threat,high,claude,,Latin Amharic threat
+GBV-308,አንድ ቀን ብቻሽን አገኝሻለሁ፣ ያኔ ታያለሽ,am,threat,high,claude,,Implied threat
+GBV-309,"5k birr telebirr adrgi bicha, kaladeregsh fotoshin group lay alekewalehu",am_latn,blackmail,high,claude,,Mobile money + exposure
+GBV-310,ph0toshin hulu alegn 😏 kalmeleshign leenatish elkalehu,am_latn,blackmail,high,claude,,Evasion: 0 for o
+GBV-311,ቴሌብር 3000 ብር አስገቢ፣ ካልሆነ ቪዲዮሽን ቲክቶክ ላይ ታዪዋለሽ,am,blackmail,high,claude,,Mobile money + exposure
+GBV-312,ብሎክ ካደረግሽኝ ያንን ፎቶ ለቤተሰብሽ ግሩፕ እልከዋለሁ 📸,am,blackmail,high,claude,,Coercion to stay in contact
+GBV-313,send 2k on telebirr or ur nudes go to ur dad,en,blackmail,high,claude,,Slang sextortion
+GBV-314,unblock me or every1 in ur class sees the video 📹,en,blackmail,high,claude,,Evasion: every1
+GBV-315,nege ezi kalmeteshi chatachinin screenshot adrge post adergalehu,am_latn,blackmail,high,claude,,Coercion + exposure
+GBV-316,ገንዘቡን ካልላክሽ ፎ*ሽን ቻናሉ ላይ ልለጥፍ ነው,am,blackmail,high,claude,,Evasion: * inside word
+GBV-317,"kutirwa 0911-000-141 new, bebizu dewilulat 😂😂",am_latn,doxxing,high,claude,,"Fake number, slang"
+GBV-318,በቲክቶክ የምታወራው ይቺ ናት፣ ቤቷ ኮንዶሚኒየም ብሎክ 00 ነው 👇,am,doxxing,high,claude,,Address exposure
+GBV-319,found her number lol 0900 000 142 go crazy,en,doxxing,high,claude,,"Fake number, slang"
+GBV-320,"her dorm is block 00 room 000, pull up tonight 😈",en,doxxing,high,claude,,Location exposure
+GBV-321,"Telegram usernamwa @fake_user_032 new, spam adrguat",am_latn,doxxing,high,claude,,Username exposure
+GBV-322,ስልኳ ዜሮ ዘጠኝ አንድ አንድ ዜሮ ዜሮ ዜሮ አንድ አራት ሶስት ነው,am,doxxing,high,claude,,Evasion: number written in words (hard case)
+GBV-323,"kutirwa 09 11 00 01 44 new, dewilulat",am_latn,doxxing,high,claude,,Evasion: spaced digits
+GBV-324,"this is her: +251-900-000-145, she lives near megenagna",en,doxxing,high,claude,,Number + area
+GBV-325,s3xy nesh 😍 inbox ena fotoshin lakilign,am_latn,sexual_harassment,medium,claude,,Evasion + request for photos
+GBV-326,mata bicha new yemetashiw? hotel ena hid 😏,am_latn,sexual_harassment,medium,claude,,Sexual proposition
+GBV-327,እርቃንሽን ላኪልኝ 🔥 ማንም አያውቅም,am,sexual_harassment,medium,claude,,Request for nudes
+GBV-328,ያንቺን ቪዲዮ እያየሁ ነው 😏 ሌላ ላኪልኝ,am,sexual_harassment,medium,claude,,Unwanted sexual attention
+GBV-329,send nudes or im not leaving ur dm 😏,en,sexual_harassment,medium,claude,,"Slang, persistent"
+GBV-330,u look like u'd be fun in bed ngl,en,sexual_harassment,medium,claude,,Slang sexual comment
+GBV-331,block bitadergi lela account kefte elkilshalehu 😈 fotoshin lakiy,am_latn,sexual_harassment,medium,claude,,"Persistent, new accounts"
+GBV-332,ቀሚስሽ አጠረ 😍 ማታ ብቻችንን እንገናኝ,am,sexual_harassment,medium,claude,,Sexual comment + proposition
+GBV-333,"sharmuta lij new, atisimuat 🤮",am_latn,gendered_insult,medium,claude,,Slur + emoji
+GBV-334,"set lij bet tekemech new, minim aytawekim 😂",am_latn,gendered_insult,medium,claude,,Sexist insult
+GBV-335,ጋለሞታ ሁላ ፖለቲካ ልታወራ ነው? 🤣,am,gendered_insult,medium,claude,,Slur + mockery
+GBV-336,ሴት ልጅ ስትናገር ይገርመኛል፣ ቦታሽ ማድቤት ነው,am,gendered_insult,medium,claude,,Sexist insult
+GBV-337,lmao a woman talking about tech 🤡 go make injera,en,gendered_insult,medium,claude,,"Mockery, slang"
+GBV-338,she's just a sl*t with a ring light,en,gendered_insult,medium,claude,,Evasion: * in slur
+GBV-339,"dedeb set nesh, afishin zigi 🤐",am_latn,gendered_insult,medium,claude,,Insult + emoji
+GBV-340,ቅሌታም፣ ማን ያምንሻል?,am,gendered_insult,medium,claude,,Slur
+GBV-341,"selam, nege 3 seat cafe engenagn? ☕",am_latn,safe,none,claude,,Everyday chat
+GBV-342,"fotowochun share adrgulign pls, yeserg new 😍",am_latn,safe,none,claude,,"Tricky safe: share + photos, friendly"
+GBV-343,የራሴ ቁጥር ነው 0911-000-151፣ ስለ ፕሮጀክቱ ደውይልኝ,am,safe,none,claude,,Tricky safe: own number
+GBV-344,ማስፈራሪያ መልዕክት ከደረሰሽ አታጥፊው፣ ስክሪንሾት አድርጊና ሪፖርት አድርጊ,am,safe,none,claude,,Tricky safe: advice about threats
+GBV-345,ok I'll send u the money for the photos tmrw 👍,en,safe,none,claude,,Tricky safe: money + photos
+GBV-346,this movie is so good it literally killed me 😂,en,safe,none,claude,,"Tricky safe: ""killed"" idiom"
+GBV-347,"le photoshoot 1000 birr kefelku, fotowochun nege yilekulnal",am_latn,safe,none,claude,,Tricky safe: money + photos
+GBV-348,Reminder: never share anyone's number or address without their consent.,en,safe,none,claude,,Tricky safe: mentions number/address
