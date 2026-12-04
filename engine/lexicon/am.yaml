@@ -1,1 +1,107 @@
-# am word list (native-speaker reviewed). Empty in M0.
+# DRAFT — to be reviewed and extended by a native speaker.
+# Amharic word lists in Ge'ez script. Synthetic/starter entries only.
+#
+# Matching (see engine/wordlists.py):
+# - Entries are compared by a loose sound key, so ሀ/ሐ/ኀ, ሰ/ሠ, ቀ/ከ, ተ/ጠ etc.
+#   and the vowels ä/ə/i/a/é count as the same.
+# - Entries of 4+ syllables, and phrases, match anywhere inside a word (stems).
+# - Shorter entries must be a whole word, optionally with one prefix
+#   (የ ለ በ ከ) and one suffix (ሽ ህ ን ሽን ው ዋ ዎች ...).
+# - second_person and self_reference are matched exactly, word by word.
+
+threat:
+  - እገድል          # I will kill ...
+  - እንገድል         # we will kill ...
+  - ልገድል          # I am going to kill ...
+  - ትሞቻለሽ         # you (f) will die
+  - ትሞቺያለሽ
+  - እደበድብ         # I will beat ...
+  - እመታሻለሁ        # I will hit you (f)
+  - አጠፋሻለሁ        # I will destroy you (f)
+  - አሲድ           # acid
+  - የት እንደምትኖሪ አውቃለሁ   # I know where you (f) live
+
+sexual_harassment:
+  - ራቁት           # naked
+  - ጡትሽ           # your (f) breasts
+  - ቂጥሽ           # your (f) butt
+  - ወሲብ           # sex
+  - ሴክሲ
+  - አብረን እንተኛ     # let's sleep together
+  - ከኔ ጋር ተኚ      # sleep with me (f)
+
+gendered_insult:
+  - ሸርሙጣ          # whore
+  - ጋለሞታ          # prostitute
+  - ሴሰኛ           # promiscuous (f)
+  - ዘማዊት          # adulteress
+  - ኮማሪት          # bar woman (derogatory)
+  - ሴት ውሻ         # female dog
+
+insult:
+  - ደደብ           # stupid
+  - ቆሻሻ           # dirty, trash
+  - ውሻ            # dog
+  - አህያ           # donkey
+  - ጅል            # idiot
+  - ሞኝ            # fool
+  - ገልቱ
+  - ደንቆሮ          # ignorant
+
+exposure_words:
+  - ፎቶ            # photo
+  - ቪዲዮ           # video
+  - ምስል           # picture
+  - ፌስቡክ
+  - ቲክቶክ
+  - ቴሌግራም
+  - ፖስት
+  - ሼር
+
+money_words:
+  - ብር            # birr
+  - ገንዘብ          # money
+  - ክፈዪ           # pay (f)
+  - ክፈይ
+  - ካልከፈልሽ        # if you (f) don't pay
+  - ቴሌብር
+
+share_threat:
+  - እለጥፋለሁ        # I will post
+  - አሰራጫለሁ        # I will spread
+  - እለቀዋለሁ        # I will release it
+  - ሁሉም ያየዋል      # everyone will see it
+  - ሁሉም ያያል
+  - ቤተሰብሽ ያያል     # your (f) family will see
+  - ካልሆነ          # otherwise
+  - ካልከፈልሽ
+
+second_person:
+  - አንቺ
+  - አንተ
+  - እናንተ
+  - ያንቺ
+  - ያንተ
+  - ላንቺ
+  - ላንተ
+  - ካንቺ
+  - ካንተ
+  - አንቱ
+
+self_reference:     # someone sharing their OWN number
+  - ቁጥሬ           # my number
+  - ስልኬ           # my phone
+  - ደውዪልኝ         # call me (f)
+  - ደውልልኝ         # call me (m)
+  - ደውሉልኝ         # call me (pl)
+
+reporting:          # news / reports ABOUT abuse
+  - ፖሊስ
+  - ፍርድ ቤት
+  - ዘገበ
+  - ሪፖርት
+  - ጥናት
+  - ዜና
+  - በቁጥጥር ስር
+  - ተከሰሰ
+  - ሚኒስቴር

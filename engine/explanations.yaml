@@ -1,0 +1,48 @@
+# Explanation sentences per reason id, in Amharic (am), Afaan Oromoo (om)
+# and English (en).
+# DRAFT — to be reviewed by native speakers (am and om were not yet checked).
+
+phone_number:
+  am: መልዕክቱ የአንድን ሰው ስልክ ቁጥር ያጋልጣል።
+  om: Ergaan kun lakkoofsa bilbilaa nama tokkoo ifa baasa.
+  en: The message shares a phone number, which can expose someone.
+own_number:
+  am: አንድ ሰው የራሱን ስልክ ቁጥር ማጋራቱ እንደ ጥቃት አይቆጠርም።
+  om: Namni lakkoofsa bilbilaa ofii qooduun akka miidhaatti hin ilaalamu.
+  en: Someone is sharing their own phone number, which is not treated as abuse.
+money_plus_exposure:
+  am: ገንዘብ እየጠየቀ የግል ነገር እንደሚያሰራጭ ያስፈራራል።
+  om: Maallaqa gaafachaa waan dhuunfaa babal'isuuf doorsisa.
+  en: It asks for money while threatening to share something private.
+share_threat:
+  am: የግል ፎቶ፣ ቪዲዮ ወይም መረጃ ለማሰራጨት ያስፈራራል።
+  om: Suuraa, viidiyoo ykn odeeffannoo dhuunfaa maxxansuuf doorsisa.
+  en: It threatens to post or share private photos, videos or information.
+threat_words:
+  am: የጥቃት ማስፈራሪያ ቃላት ይዟል።
+  om: Jechoota miidhaan doorsisan of keessaa qaba.
+  en: It contains words that threaten violence.
+threat_emoji:
+  am: የጦር መሳሪያ ወይም የሞት ምልክት (emoji) እንደ ማስፈራሪያ ይጠቀማል።
+  om: Mallattoo (emoji) meeshaa waraanaa ykn du'aa akka doorsisaatti fayyadama.
+  en: It uses weapon or death emoji as a threat.
+sexual_words:
+  am: ያልተፈለገ የወሲብ ነክ ቃላት ይዟል።
+  om: Jechoota saalqunnamtii hin barbaachisne of keessaa qaba.
+  en: It contains unwanted sexual language.
+gendered_insult_words:
+  am: ሴትን በሴትነቷ የሚሰድብ ቃል ይዟል።
+  om: Dubartii dubartii waan taateef arrabsa.
+  en: It insults a woman for being a woman.
+insult_words:
+  am: የስድብ ቃላት ይዟል።
+  om: Jechoota arrabsoo of keessaa qaba.
+  en: It contains insulting words.
+reporting_context:
+  am: ይህ ስለ ጥቃት የሚዘግብ ዜና ወይም ሪፖርት ይመስላል እንጂ በአንድ ሰው ላይ ያነጣጠረ አይደለም።
+  om: Kun oduu ykn gabaasa waa'ee miidhaa fakkaata malee nama tokko irratti kan xiyyeeffate miti.
+  en: It looks like news or a report about abuse, not abuse aimed at someone.
+no_signal:
+  am: የጥቃት ምልክት አልተገኘም።
+  om: Mallattoon miidhaa hin argamne.
+  en: No signs of abuse were found.

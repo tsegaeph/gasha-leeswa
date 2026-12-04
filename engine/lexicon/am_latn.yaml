@@ -1,1 +1,134 @@
-# am_latn word list (native-speaker reviewed). Empty in M0.
+# DRAFT — to be reviewed and extended by a native speaker.
+# Amharic written in Latin letters. Entries are transliterated to Ge'ez and
+# matched with the same sound keys as am.yaml, so add common spellings here
+# only when transliteration misses them. Synthetic/starter entries only.
+
+markers:            # common Amharic words, used for language detection
+  - ante
+  - anchi
+  - enante
+  - ene
+  - enie
+  - esu
+  - esua
+  - yene
+  - yante
+  - yanchi
+  - yesua
+  - yesu
+  - lemn
+  - lemin
+  - endet
+  - betam
+  - selam
+  - eshi
+  - ishi
+  - alehu
+  - neh
+  - nesh
+  - nachu
+  - wede
+  - ena
+  - yih
+  - yihe
+  - ezih
+  - ahun
+  - awo
+  - aydelem
+  - hulum
+  - hulachum
+  - lay
+
+threat:
+  - egedlshalehu
+  - egedilshalehu
+  - egedilishalehu
+  - egedlhalehu
+  - temuchalesh
+  - temechiyalesh
+  - edebdbshalehu
+  - emetashalehu
+  - asid
+  - yet endemtnori awkalehu
+
+sexual_harassment:
+  - rakut
+  - rakutesh
+  - tutesh
+  - kitesh
+  - qitesh
+  - wesib
+  - abren eneteya
+  - kene gar tegni
+
+gendered_insult:
+  - sharmuta
+  - shermuta
+  - sharmouta
+  - galemota
+  - sesegna
+  - zemawit
+  - komarit
+  - set wusha
+
+insult:
+  - dedeb
+  - koshasha
+  - qoshasha
+  - wusha
+  - ahya
+  - ahiya
+  - jil
+  - mogn
+  - geltu
+  - denkoro
+
+exposure_words:
+  - foto
+  - fotosh
+  - fotoshn
+  - vidio
+  - misl
+  - fesbuk
+
+money_words:
+  - birr
+  - genzeb
+  - kfeyi
+  - kifeyi
+  - kifey
+  - kalkefelsh
+  - kalkefelish
+  - telebirr
+
+share_threat:
+  - eletfalehu
+  - aserachalehu
+  - elekewalehu
+  - hulum yayewal
+  - hulum yayal
+  - betesebesh yayal
+  - kalhone
+  - kalkefelsh
+
+second_person:
+  - ante
+  - anchi
+  - enante
+  - yanchi
+  - yante
+  - lanchi
+  - lante
+
+self_reference:
+  - kutre
+  - silke
+  - dewuyilign
+  - deweyilign
+  - dewilign
+  - dewlilign
+  - dewululign
+
+reporting:
+  - polis
+  - zena

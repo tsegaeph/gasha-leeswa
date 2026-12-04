@@ -1,1 +1,138 @@
-# en word list (native-speaker reviewed). Empty in M0.
+# DRAFT — to be reviewed and extended by a native speaker.
+# English word lists. Entries match whole words, case-insensitive, with
+# repeated letters (kiiill) and simple endings (-s, -ed, -ing) allowed.
+# Synthetic/starter entries only.
+
+common_words:       # used for language detection only
+  [i, you, the, a, an, is, are, am, my, your, me, will, to, and, of, this,
+   that, it, in, "on", for, with, if, not, her, his, she, he, we, they, be,
+   have, was, do, all, can, or, what, how, hi, hello, please, here, there,
+   now, when, i'll, you're, don't]
+
+threat:
+  - kill you
+  - kill u
+  - i will kill
+  - gonna kill
+  - hurt you
+  - beat you
+  - rape you
+  - you will die
+  - you're dead
+  - you are dead
+  - ur dead
+  - watch your back
+  - i know where you live
+  - throw acid
+  - burn you
+  - stab you
+  - slit your throat
+
+sexual_harassment:
+  - send nudes
+  - send me nudes
+  - nudes
+  - sleep with me
+  - sex with you
+  - show me your body
+  - come to my room
+  - naked
+  - boobs
+  - dick pic
+  - horny
+  - sexy
+
+gendered_insult:
+  - bitch
+  - slut
+  - whore
+  - hoe
+  - prostitute
+  - skank
+  - cunt
+  - stupid woman
+  - go back to the kitchen
+  - women belong in the kitchen
+
+insult:
+  - idiot
+  - stupid
+  - dumb
+  - loser
+  - ugly
+  - trash
+
+exposure_words:
+  - post
+  - share
+  - upload
+  - leak
+  - expose
+  - publish
+  - spread
+  - photo
+  - pic
+  - picture
+  - video
+  - screenshot
+  - facebook
+  - tiktok
+  - telegram
+
+money_words:
+  - pay
+  - paid
+  - birr
+  - money
+  - send money
+  - transfer
+  - cash
+  - telebirr
+
+share_threat:
+  - if you don't
+  - if you do not
+  - unless
+  - or else
+  - or i will
+  - or i'll
+  - i will post
+  - i'll post
+  - i will share
+  - i'll share
+  - i will leak
+  - i will send
+  - i will expose
+  - everyone will see
+  - the whole world will see
+  - your family will see
+
+second_person:
+  - you
+  - your
+  - u
+  - ur
+  - yours
+
+self_reference:
+  - my number
+  - my new number
+  - my phone
+  - call me
+  - text me
+  - reach me
+
+reporting:
+  - police
+  - arrested
+  - court
+  - sentenced
+  - according to
+  - reported
+  - report
+  - survey
+  - study
+  - news
+  - journalist
+  - ministry
+  - statistics
