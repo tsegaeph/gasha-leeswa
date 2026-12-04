@@ -52,9 +52,13 @@ the secret word is missing, the bot exits with an error saying which variable
 to set.
 
 Zebegna: add it to a group as an admin (with the Delete Messages right). It
-checks every text message and caption and sends private alerts with Remove /
-Keep / Send support buttons to each admin who has pressed Start on the bot.
-Group commands: `/status`, `/report` (as a reply), `/settings` (admins), `/help`.
+checks every text message and caption. Clear, serious cases (threat,
+blackmail, doxxing; severity high, confidence medium or high) are removed at
+once and each admin who has pressed Start on the bot gets a private alert with
+Restore / Keep removed / Send support. Unsure cases stay in the group and the
+alert has Remove / Keep / Send support. Group commands: `/status`, `/report`
+(as a reply; deleted at once, confirmed privately), `/settings` (admins:
+alert level, auto-remove ON/OFF, neutral removal line), `/help`.
 
 ## Run tests
 

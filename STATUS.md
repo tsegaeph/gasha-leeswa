@@ -187,7 +187,7 @@
     please review". Buttons 🗑 Remove / ✅ Keep / 💜 Send support, admins of
     that group only (checked with get_chat_member on every press). No admin
     reachable → one neutral line in the group, at most once an hour.
-    Never deletes automatically.
+    (M4b: serious cases are now removed automatically, see below.)
   - Remove: checks the bot's Delete Messages right and the 48 h limit first
     and explains either; "not found" → already gone. Keep → reviewed (Remove
     still allowed afterwards). Send support → one-time code
@@ -204,6 +204,36 @@
     all / medium and high / high only.
   - All text in `content/{am,en}.yaml` under `zebegna:` (am is a draft).
     `tests/test_zebegna.py`.
+- **M4b** — Zebegna auto-removes serious cases, restore, private report:
+  - `moderation.should_auto_remove`: severity high AND confidence medium or
+    high, never model-only (threat, blackmail, doxxing, stalking_control +
+    threat). Subtle-only ("you will regret this": high/low), medium and
+    model-only results stay in the group as before.
+  - Auto-remove (ON by default, per group): delete at once, evidence kept
+    (status `auto_removed`), alert with ↩️ Restore / ✅ Keep removed / 💜 Send
+    support and no link. Without the Delete Messages right, > 48 h old, or a
+    failed delete: alert-only with a ❗ line saying why, usual Remove / Keep
+    buttons. "Not found" counts as removed. Batched alerts get the same
+    per-row buttons.
+  - Restore re-posts the saved text in the group as the bot with
+    "↩️ Restored by the admins — message from @username:" (am + en; "a
+    group member" without a username); over 4096 chars → prefix and text
+    as two messages; captions: text only (the reply says so). Status
+    `restored`; works after a manual Remove or Keep removed too. Keep
+    removed → status `removed`, reviewed by that admin.
+  - Nothing posted in the group on a removal; optional neutral line "A
+    message was removed by Zebegna for admin review." (OFF by default, at
+    most once a minute). The once-an-hour "no admin reachable" notice
+    still appears (no names, no quotes).
+  - `/settings`: one message with the alert levels (current one marked •)
+    and two toggles (auto-remove, removal line); pressing re-renders it.
+    `/status` shows auto-remove, and warns when ON without the right.
+  - `/report`: the command message is deleted at once; the reporter gets the
+    result privately if they pressed Start, otherwise a neutral group line
+    ("Thanks, sent to the admins.", not a reply) that deletes itself after
+    10 s. A reported serious message is auto-removed too.
+  - AGENTS.md rule 9, content (am + en), README; tests in
+    `tests/test_zebegna.py` (523 total).
 
 Re-run: `python -m training.load_public && python -m training.train &&
 python -m training.train_gbv && python -m training.evaluate` (or only
@@ -268,8 +298,13 @@ Roadmap: Afaan Oromoo and Tigrinya.
   Remove/Keep, other admins' copies of the alert are not updated (their
   buttons answer "Already reviewed"). Basic groups have no message links.
   The bot reads all messages only as an admin (or with privacy mode off in
-  @BotFather). /report reveals the reporter in the group (the reply is
-  visible). Non-text messages without a caption are not checked. Amharic
-  Zebegna text needs native-speaker review.
+  @BotFather). /report: the command is deleted at once, but members online
+  at that moment may glimpse it; the bot needs Delete Messages to delete it.
+  Non-text messages without a caption are not checked. Amharic Zebegna text
+  needs native-speaker review (M4b texts too).
+- Zebegna auto-remove: alerts never quote, so admins decide Restore from
+  type, severity and explanation only. Restore posts the text only (not the
+  photo/file) and as the bot, not the sender. Settings are wiped on restart
+  (auto-remove back to ON).
 - Later milestones: check-in, consent, evidence PDF, referral, Gasha reading
   handoff codes (Dec 5), mock dashboard.

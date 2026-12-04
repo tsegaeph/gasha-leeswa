@@ -6,8 +6,8 @@ encrypted with Fernet (key FERNET_KEY from .env; if it is missing, a key is
 generated in memory and a warning is logged). Records expire after 7 days and
 nothing is ever written to disk, so a restart wipes them.
 
-In clear the store keeps only what the Remove / Keep buttons need: the group
-id, the message id, when the record was made and its review status.
+In clear the store keeps only what the alert buttons need: the group id, the
+message id, when the record was made and its review status.
 """
 
 from __future__ import annotations
@@ -27,7 +27,11 @@ log = logging.getLogger("zebegna")
 
 EVIDENCE_TTL = 7 * 24 * 3600  # seconds
 
+# Review status. AUTO_REMOVED: deleted by Zebegna, waiting for an admin
+# (Restore / Keep removed). REMOVED: removed by an admin, or auto-removal
+# confirmed with Keep removed. RESTORED: re-posted in the group by the bot.
 PENDING, REMOVED, KEPT = "pending", "removed", "kept"
+AUTO_REMOVED, RESTORED = "auto_removed", "restored"
 
 
 def load_key(value: str | None) -> bytes:
@@ -77,7 +81,7 @@ class EvidenceStore:
 
     def add(self, *, text: str, sender_id: int | None, sender_username: str | None,
             chat_id: int, chat_title: str | None, message_id: int,
-            sent_at: datetime | None, result: dict) -> str:
+            sent_at: datetime | None, result: dict, media: bool = False) -> str:
         """Encrypt and keep one flagged message; return its evidence id."""
         eid = secrets.token_urlsafe(9)
         while eid in self._tokens:
@@ -90,6 +94,7 @@ class EvidenceStore:
             "message_id": message_id,
             "time": sent_at.isoformat() if sent_at else None,
             "result": result,
+            "media": media,  # the text was a caption (the photo/file is not kept)
         }
         self._tokens[eid] = self._fernet.encrypt(json.dumps(record, ensure_ascii=False).encode("utf-8"))
         self._meta[eid] = Meta(chat_id, message_id, self.clock())

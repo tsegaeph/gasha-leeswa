@@ -8,7 +8,7 @@ Two Telegram bots on one shared engine, for Ethiopian women facing online abuse 
 
 1. **Engine** — `engine.classify(text)` understands Amharic (Ge'ez script, `am`), Amharic written in Latin letters (`am_latn`), and English (`en`) — these three only. Afaan Oromoo and Tigrinya are on the roadmap, not in scope. It labels abuse type and severity and explains why, fully offline.
 2. **Gasha** (private bot for the woman) — disguised as a recipe bot ("Ye-Bet Migib"); a secret word opens the real menu. She forwards abusive messages; the bot replies with a **summary only** (never repeats the abuse), safety guidance by abuse type, an evidence PDF (only with consent), support buttons (EWLA 7711, Setaweet 6388), a silent one-tap check-in, a consented referral to a caseworker dashboard, and /exit to wipe the session.
-3. **Zebegna** (group moderation bot) — added to a Telegram group as admin. Runs `classify()` on every message; for harmful ones it alerts admins privately with Remove / Keep buttons, keeps evidence in memory, and offers a "Send support" one-time link that opens Gasha.
+3. **Zebegna** (group moderation bot) — added to a Telegram group as admin. Runs `classify()` on every message. Clear, serious cases are removed at once and admins are alerted privately with Restore / Keep removed buttons; unsure cases stay in the group and admins get Remove / Keep buttons. It keeps encrypted evidence in memory and offers a "Send support" one-time link that opens Gasha. `/report` is private (the command is deleted at once).
 4. **Caseworker dashboard** — built separately by the partner team (Next.js + Express). We only send it a JSON request (contract below). We provide a mock server for testing.
 
 ## Hard rules
@@ -21,7 +21,8 @@ Two Telegram bots on one shared engine, for Ethiopian women facing online abuse 
 6. **All user-facing text lives in `content/*.yaml`** (am, en). Never hard-code survivor-facing text.
 7. **Git is local only.** Commit after every working step with a clear message. Never add a remote, never push, never rewrite history.
 8. Run `pytest -q` after every change. Never leave failing tests.
-9. Build what the current prompt asks and nothing more. Today's job is working, tested parts; connecting them end to end happens on Dec 5.
+9. **Zebegna auto-removes only clear, serious cases; admins can restore.** Auto-remove = severity high AND confidence medium or high, never a model-only or subtle-only (low confidence) result. Nothing is posted in the group about a removal (an optional neutral line is OFF by default); admins can turn auto-remove off with /settings. Everything else waits for an admin.
+10. Build what the current prompt asks and nothing more. Today's job is working, tested parts; connecting them end to end happens on Dec 5.
 
 ## Stack
 
@@ -88,7 +89,7 @@ Severity: high if threat, blackmail or doxxing; medium if stalking_control (cybe
 |---|---|---|
 | `None` (default) | tests, CLI, anything else | unchanged: type model threshold 0.6; subtle-only matches get confidence medium |
 | `"gasha"` (sensitive) | Gasha. She forwarded the message, so it was unwanted | subtle requests and stalking/control count (confidence medium); a photo request counts even without "you"; type model threshold 0.45 |
-| `"zebegna"` (cautious) | Zebegna. Public group, avoid false accusations | only clear cases trigger: when every abuse reason is subtle, or a model alone flagged the message, confidence is low (admin review, never automatic action); type model threshold 0.6 |
+| `"zebegna"` (cautious) | Zebegna. Public group, avoid false accusations | only clear cases trigger: when every abuse reason is subtle, or a model alone flagged the message, confidence is low (admin review, never automatic action); type model threshold 0.6. Severity high with confidence medium/high is auto-removed (rule 9) |
 
 Subtle reasons (`engine/subtle.py`, patterns in `engine/lexicon/subtle.yaml`): photo/video/camera requests aimed at her, "what are you wearing", stalking/control, indirect threats ("you'll regret this"). Negation ("I won't hurt you", አልጎዳሽም) and safe readings (wedding photos, "I'm outside, let's go 🚗", "regret missing this concert 😂") are safe exemptions that no model can override. Gasha must call `classify(text, context="gasha")`; Zebegna must call `context="zebegna"`.
 
