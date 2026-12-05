@@ -263,7 +263,7 @@ No names, phone numbers or message text unless evidence consent is true. Gesture
 - Engine by hand: `.venv/bin/python -m engine.classify "Wey birrun laki wey photown lilkekew"`.
 - Evaluate: `.venv/bin/python -m training.evaluate_gbv` (fast) / `-m training.evaluate` (full).
 - Gasha alone: `.venv/bin/python -m gasha.main`; both bots: `.venv/bin/python -m run_all` (stop other copies first; one process per token).
-- Phone/group test scripts: see CONTINUE_HANDOFF.md section 7.
+- Phone/group test scripts: see docs/CONTINUE_HANDOFF.md section 7.
 
 ## 14. Build order (for a from-scratch rebuild, ~6 hours)
 
