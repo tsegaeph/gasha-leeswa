@@ -181,7 +181,33 @@ no_harm: No harmful content found in these messages. If something still feels wr
 contacts: |-
   📞 Free support (call from a phone that feels safe):
   • EWLA — Ethiopian Women Lawyers Association, legal aid: 7711
-  • Setaweet — women's support: 6388
+  • Police: 991
+
+# ---------- Evidence PDF (gasha/report.py) ----------
+# The PDF is bilingual: every label is shown as "Amharic / English".
+report:
+  title: Evidence report
+  generated: Generated
+  intro: >-
+    This report lists messages that the person it concerns received and chose
+    to save. For each message it shows when it was received, the type of abuse
+    and the severity found by an automatic check, and a SHA-256 fingerprint:
+    if the text is changed in any way, the fingerprint no longer matches.
+    The automatic check can be wrong; the messages speak for themselves.
+  hashes_only: The message text is not included in this report, only its fingerprint.
+  messages: Messages
+  item: Message {n}
+  received: Received
+  type: Type
+  severity: Severity
+  sha256: SHA-256 fingerprint
+  text: Text
+  possible: possible concern, not confirmed
+  timeline: Escalation timeline
+  rises: severity rises
+  contacts: "EWLA legal aid: 7711 · Police: 991"
+  created_by: This report was created by the person it concerns.
+  page: Page {n}
 
 # ---------- Zebegna (@Zebegna_guardBot): group moderation ----------
 # Admin-facing text. Group lines are posted in both languages (am, then en).
@@ -277,6 +303,38 @@ zebegna:
     support_button: 💜 Send support
     restore_button: ↩️ Restore
     keep_removed_button: ✅ Keep removed
+    show_button: 👁 Show text
+  show:   # 👁 Show text: sent privately to the admin who pressed it, deleted after 60 s
+    header: "👁 Flagged message in {group}. Trigger words are in bold. This message deletes itself in {seconds} seconds."
+    rules: "Rules: {names}"
+    cut: "… (shortened)"
+    toast: Sent to you privately; it deletes itself in {seconds} seconds.
+    failed: I could not send you the text. Press Start on @Zebegna_guardBot and try again.
+  rule_names:   # plain words for the engine's rule ids (engine/rules.py)
+    threat_words: threat words
+    threat_verb: threatening Amharic verb ("I will ... you")
+    threat_phrase: threatening phrase
+    threat_emoji: weapon or death emoji
+    exposure_plus_condition: threat to expose her, with a condition
+    exposure_plus_demand: threat to expose her, with a demand
+    image_threat: threat to post private images
+    either_or_demand: '"either ... or" demand with exposure'
+    unseen_private_plus_demand: hint at private images, with a demand
+    phone_number: phone number shared
+    doxxing_words: personal details shared
+    location_doxxing: her location shared
+    sexual_words: sexual language
+    gendered_insult_words: insult against women
+    insult_words: insult
+    photo_request: request for photos
+    photo_request_bare: request for photos
+    private_request: request to meet or call alone
+    wearing_question: '"what are you wearing"'
+    stalking_words: stalking or control
+    stalking_presence: '"I am outside / I saw you"'
+    indirect_threat: indirect threat
+    type_model: AI model guess (no rule fired)
+    model_score: AI model guess (no rule fired)
   batch:
     header: "⚠️ Zebegna — {n} more messages flagged in {group} within a minute:"
     line: "{i}. {types} · {severity} · {confidence}{possible}"

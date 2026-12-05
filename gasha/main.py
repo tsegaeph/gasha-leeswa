@@ -81,6 +81,19 @@ async def delete_all(context: ContextTypes.DEFAULT_TYPE, chat_id: int, ids: list
             log.warning("delete_messages failed: %s", type(e).__name__)
 
 
+async def delete_secret_word(context: ContextTypes.DEFAULT_TYPE, s: Session, message_id: int) -> bool:
+    """Delete the message that held the secret word. Returns True if deleted;
+    on failure it stays tracked, so /clear tries again."""
+    try:
+        await with_retry(context.bot.delete_message, s.chat_id, message_id, log=log)
+    except TelegramError as e:
+        log.warning("secret-word message not deleted: %s", type(e).__name__)
+        return False
+    if message_id in s.message_ids:
+        s.message_ids.remove(message_id)
+    return True
+
+
 # ---------- disguise commands ----------
 
 async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -123,6 +136,9 @@ async def on_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
 
     if action == disguise.UNLOCK:
         s.unlocked = True
+        # Delete her secret-word message at once, so it is not left on screen
+        # (bots may delete incoming private messages < 48 h old; best effort).
+        await delete_secret_word(context, s, msg.message_id)
         if not s.intro_seen:
             await send(context, s, flows.intro(), reply_markup=lang_keyboard())
         else:

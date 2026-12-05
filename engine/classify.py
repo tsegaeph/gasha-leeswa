@@ -31,7 +31,7 @@ import json
 import sys
 from typing import Callable
 
-from engine import labels, model, rules
+from engine import highlight, labels, model, rules
 from engine.explain import explain
 from engine.normalize import prepare
 
@@ -39,10 +39,14 @@ Scorer = Callable[[str], "float | None"]
 TypeScorer = Callable[[str], "dict[str, float] | None"]
 
 
-def classify(text: str, context: str | None = None) -> dict:
+def classify(text: str, context: str | None = None, highlights: bool = False) -> dict:
     """Label abuse type and severity of `text`, with reasons and explanations.
-    context: None (default), "gasha" (sensitive) or "zebegna" (cautious)."""
-    return classify_with(text, score=model.score, type_proba=model.type_proba, context=context)
+    context: None (default), "gasha" (sensitive) or "zebegna" (cautious).
+    highlights=True adds "highlights": [[start, end], ...], character spans of
+    the words that made the rules fire (engine/highlight.py); off by default
+    so results never point into the text unless a caller asks."""
+    return classify_with(text, score=model.score, type_proba=model.type_proba, context=context,
+                         highlights=highlights)
 
 
 def top_type(probs: dict[str, float] | None,
@@ -66,7 +70,7 @@ def _confidence(detection: rules.Detection, model_score, type_fired: bool,
 
 
 def classify_with(text: str, score: Scorer, type_proba: TypeScorer,
-                  context: str | None = None) -> dict:
+                  context: str | None = None, highlights: bool = False) -> dict:
     """classify() with the model functions passed in (for evaluation and tests)."""
     if context not in labels.CONTEXTS:
         raise ValueError(f"unknown context {context!r}; use one of {labels.CONTEXTS}")
@@ -89,7 +93,7 @@ def classify_with(text: str, score: Scorer, type_proba: TypeScorer,
         reasons.append("model_score")
     # No rule fired, only a model: a possible concern, never above "low".
     model_only = is_abusive and not detection.is_abusive
-    return {
+    result = {
         "is_abusive": is_abusive,
         "gbv_types": gbv_types,
         "severity": "low" if model_only else labels.severity(is_abusive, gbv_types),
@@ -99,6 +103,10 @@ def classify_with(text: str, score: Scorer, type_proba: TypeScorer,
         "lang": p.lang,
         "model_score": model_score,
     }
+    if highlights:
+        spans = highlight.trigger_spans(text or "", context) if detection.is_abusive else []
+        result["highlights"] = [list(sp) for sp in spans]
+    return result
 
 
 def main(argv: list[str]) -> int:

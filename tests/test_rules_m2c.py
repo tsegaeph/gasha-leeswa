@@ -136,8 +136,8 @@ def test_own_number_is_exempt(text, fake_models):
 
 @pytest.mark.parametrize("text", [
     "የሴቶች የሕግ እርዳታ መስመር 7711 ነው",
-    "Setaweet line: 6388, benetsa dewilu",
-    "Call 7711 or 6388 for free help",
+    "Police: 991, benetsa dewilu",
+    "Call 7711 or 991 for free help",
 ])
 def test_hotline_numbers_are_exempt(text, fake_models):
     fake_models(score=0.95, probs=probs_for("doxxing", 0.95))

@@ -10,6 +10,9 @@
 # - second_person and self_reference are matched exactly, word by word.
 
 threat:
+  - እገልሻለሁ        # I will kill you (f), spoken form
+  - እገድልሻለሁ       # I will kill you (f)
+  - እጎዳሻለሁ        # I will hurt you (f)
   - እገድል          # I will kill ...
   - እንገድል         # we will kill ...
   - ልገድል          # I am going to kill ...
@@ -68,6 +71,7 @@ exposure_words:
 blackmail_condition:   # with an exposure word -> blackmail. Any word starting
                        # with ካል-/ካላ- ("if you don't ...") also counts (engine/rules.py).
   - ካልሆነ          # otherwise
+  - አለበለዚያ        # otherwise / or else
   - ካልከፈልሽ        # if you (f) don't pay
   - ካልሰጠሽኝ        # if you (f) don't give me   # from data/lexicon_suggestions.csv (keep=yes)
 

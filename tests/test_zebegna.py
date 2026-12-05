@@ -409,8 +409,8 @@ def test_auto_removed_in_batch_get_restore_buttons():
     run(go())
     body, kw = bot.to(ADMIN)[-1]
     rows = kw["reply_markup"].inline_keyboard
-    assert [b.callback_data.split(":")[1] for b in rows[0]] == ["rs", "kr", "sup"]
-    assert [b.callback_data.split(":")[1] for b in rows[1]] == ["rm", "keep", "sup"]
+    assert [b.callback_data.split(":")[1] for b in rows[0]] == ["rs", "kr", "sup", "txt"]
+    assert [b.callback_data.split(":")[1] for b in rows[1]] == ["rm", "keep", "sup", "txt"]
     assert "removed automatically" in body.splitlines()[2]
     assert "https://t.me/c/1234567890/6" not in body and "https://t.me/c/1234567890/7" in body
 
@@ -489,7 +489,7 @@ def test_more_than_five_per_minute_are_batched():
     body, kw = alerts_[-1]
     assert "3 more messages" in body
     rows = kw["reply_markup"].inline_keyboard
-    assert len(rows) == 3 and all(len(r) == 3 for r in rows)
+    assert len(rows) == 3 and all(len(r) == 4 for r in rows)
     assert len(g.evidence) == 8 and g.batches == {} and g.batch_tasks == {}
 
 

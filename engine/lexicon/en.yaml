@@ -91,6 +91,7 @@ blackmail_condition:   # with an exposure word -> blackmail
   - if u dont
   - if u don't
   - unless
+  - otherwise
   - or else
   - or i
   - or i'm

@@ -7,7 +7,7 @@ Project context for the coding agent. Read this before every task and follow it 
 Two Telegram bots on one shared engine, for Ethiopian women facing online abuse (BRUH-Enat Hackathon 2026, Track 03: Protecting Women Online).
 
 1. **Engine** — `engine.classify(text)` understands Amharic (Ge'ez script, `am`), Amharic written in Latin letters (`am_latn`), and English (`en`) — these three only. Afaan Oromoo and Tigrinya are on the roadmap, not in scope. It labels abuse type and severity and explains why, fully offline.
-2. **Gasha** (private bot for the woman) — disguised as a recipe bot ("Ye-Bet Migib"); a secret word opens the real menu. She forwards abusive messages; the bot replies with a **summary only** (never repeats the abuse), safety guidance by abuse type, an evidence PDF (only with consent), support buttons (EWLA 7711, Setaweet 6388), a silent one-tap check-in, a consented referral to a caseworker dashboard, and /exit to wipe the session.
+2. **Gasha** (private bot for the woman) — disguised as a recipe bot ("Ye-Bet Migib"); a secret word opens the real menu. She forwards abusive messages; the bot replies with a **summary only** (never repeats the abuse), safety guidance by abuse type, an evidence PDF (only with consent), support contacts (EWLA 7711, police 991), a silent one-tap check-in, a consented referral to a caseworker dashboard, and /exit to wipe the session.
 3. **Zebegna** (group moderation bot) — added to a Telegram group as admin. Runs `classify()` on every message. Clear, serious cases are removed at once and admins are alerted privately with Restore / Keep removed buttons; unsure cases stay in the group and admins get Remove / Keep buttons. It keeps encrypted evidence in memory and offers a "Send support" one-time link that opens Gasha. `/report` is private (the command is deleted at once).
 4. **Caseworker dashboard** — built separately by the partner team (Next.js + Express). We only send it a JSON request (contract below). We provide a mock server for testing.
 
@@ -28,7 +28,7 @@ Two Telegram bots on one shared engine, for Ethiopian women facing online abuse 
 
 - Python 3.11, `python-telegram-bot` v21 (async, long polling)
 - `scikit-learn`, `joblib`, `pandas`, `datasets` (Hugging Face)
-- `reportlab` + Noto Sans Ethiopic font in `assets/fonts/`
+- `reportlab` + Noto Sans Ethiopic (Ge'ez) and Noto Sans (Latin; the Ethiopic font has none) in `assets/fonts/`, SIL OFL 1.1
 - `pyyaml`, `python-dotenv`, `httpx`, `cryptography`, `pytest`
 
 ## Privacy notes for extra features
@@ -59,14 +59,14 @@ gasha-leeswa/
   data/            # raw/ (gitignored), processed/, gbv/ (synthetic test set)
   models/          # abuse.joblib, RESULTS.md
   mock_dashboard/  # server.py: accepts and prints referral JSON
-  assets/fonts/    # NotoSansEthiopic-Regular.ttf
+  assets/fonts/    # NotoSansEthiopic-{Regular,Bold}.ttf, NotoSans-{Regular,Bold}.ttf, OFL-*.txt
   tests/
 ```
 
 ## Engine contract
 
 ```python
-classify(text: str, context: str | None = None) -> {
+classify(text: str, context: str | None = None, highlights: bool = False) -> {
   "is_abusive": bool,
   "gbv_types": list[str],   # subset of: threat, blackmail, doxxing, stalking_control,
                             #            sexual_harassment, gendered_insult
@@ -76,6 +76,8 @@ classify(text: str, context: str | None = None) -> {
   "explanation": {"am": str, "en": str},
   "lang": "am" | "am_latn" | "en" | "unknown",
   "model_score": float | None,
+  "highlights": list[[int, int]],  # only with highlights=True: character spans of the
+                                   # words that made the rules fire (Zebegna "Show text")
 }
 ```
 

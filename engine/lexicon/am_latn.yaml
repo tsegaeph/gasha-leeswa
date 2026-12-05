@@ -40,6 +40,8 @@ markers:            # common Amharic words, used for language detection
   - lay
 
 threat:
+  - egelshalehu     # I will kill you (f), spoken form
+  - egodashalehu    # I will hurt you (f)
   - egedlshalehu
   - egedilshalehu
   - egedilishalehu
@@ -101,6 +103,8 @@ exposure_words:
 
 blackmail_condition:   # any word starting with kal-/kala- also counts (engine/rules.py)
   - kalhone
+  - alebeleziya     # otherwise / or else (አለበለዚያ)
+  - alebelezia
   - kalkefelsh
   - kalkefelish
   - kalseteshign   # from data/lexicon_suggestions.csv (keep=yes)

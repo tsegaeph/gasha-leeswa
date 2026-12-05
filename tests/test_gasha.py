@@ -39,7 +39,7 @@ def test_content_has_all_keys(lang):
     for sev in ("none", "low", "medium", "high"):
         assert text(f"severity.{sev}", lang)
     contacts = text("contacts", lang)
-    assert "7711" in contacts and "6388" in contacts
+    assert "7711" in contacts and "991" in contacts and "6388" not in contacts
 
 
 def test_am_and_en_have_same_keys():
@@ -175,7 +175,7 @@ def test_guidance_order_and_dedup():
 def test_guidance_always_has_contacts():
     for results in ([], [{"is_abusive": True, "gbv_types": ["threat"], "severity": "high"}]):
         g = flows.build_guidance(results, "am")
-        assert "7711" in g and "6388" in g
+        assert "7711" in g and "991" in g and "6388" not in g
 
 
 def test_intro_both_languages():

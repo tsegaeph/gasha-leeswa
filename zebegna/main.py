@@ -16,6 +16,9 @@ and sends a private alert to each group admin who has pressed Start.
   Messages right, or for messages over 48 h old, it falls back to alert-only
   and says so in the alert.
 - Unsure cases stay in the group: [🗑 Remove] [✅ Keep] [💜 Send support].
+- Every alert also has [👁 Show text] (admins of that group only): the text
+  is sent privately to that admin with the trigger words in bold and the
+  rule names in plain words (am + en), and deleted after 60 seconds.
 - /report is private: the command is deleted at once and the reporter gets a
   private confirmation (or a neutral group line that deletes itself).
 
@@ -93,6 +96,7 @@ class Guard:
         self.clock = clock
         self.batch_wait = batch_wait
         self.report_ttl = REPORT_NOTE_TTL
+        self.show_ttl = float(alerts.SHOW_SECONDS)
         self.removed_notice = Cooldown(every=REMOVED_NOTE_EVERY)
         # Per-group settings (wiped on restart).
         self.levels: dict[int, str] = {}  # chat id -> alert level
@@ -295,8 +299,9 @@ class Guard:
             return False
         return member.status in ADMIN_STATUSES
 
-    async def on_action(self, bot, user, action: str, eid: str, lang: str) -> str:
-        """An alert button pressed by `user`. Returns the reply text."""
+    async def on_action(self, bot, user, action: str, eid: str, lang: str) -> str | None:
+        """An alert button pressed by `user`. Returns the reply text, or None
+        when the answer was already sent (Show text)."""
         meta = self.evidence.meta(eid)
         if meta is None:
             return t("button.expired", lang)
@@ -336,7 +341,31 @@ class Guard:
         if action == alerts.SUPPORT:
             code = self.handoff.create(eid)
             return t("button.support", lang, link=handoff_link(code))
+
+        if action == alerts.SHOW:
+            return await self._show_text(bot, eid, user, lang)
         return t("button.expired", lang)
+
+    async def _show_text(self, bot, eid: str, user, lang: str) -> str | None:
+        """Send the flagged text privately to this admin (trigger words in
+        bold, rule names in am + en), then delete it after `show_ttl` s."""
+        record = self.evidence.get(eid)
+        if record is None:
+            return t("button.expired", lang)
+        body = record["text"]
+        # Spans only; the stored result keeps the reasons the alert was based on.
+        fresh = await asyncio.to_thread(
+            functools.partial(classify, body, context="zebegna", highlights=True))
+        reasons = (record.get("result") or {}).get("reasons") or fresh["reasons"]
+        html_text = alerts.show_text(body, fresh.get("highlights"), reasons,
+                                     (record.get("group") or {}).get("title"), lang)
+        try:
+            sent = await with_retry(bot.send_message, user.id, html_text, parse_mode="HTML", log=log)
+        except TelegramError as e:
+            log.info("show text not sent: %s", type(e).__name__)
+            return t("show.failed", lang)
+        self._later(self._delete_after(bot, user.id, sent.message_id, self.show_ttl))
+        return None
 
     async def _restore(self, bot, eid: str, meta, user, name: str, lang: str) -> str:
         """Re-post the saved text in the group as the bot (bots cannot
@@ -435,7 +464,7 @@ class Guard:
         try:
             await with_retry(bot.delete_message, chat_id, message_id, log=log)
         except TelegramError as e:
-            log.info("could not delete our own group line: %s", type(e).__name__)
+            log.info("could not delete our own message: %s", type(e).__name__)
 
     async def status_text(self, bot, chat_id: int, lang: str) -> str:
         me = await with_retry(bot.get_chat_member, chat_id, bot.id, log=log)
@@ -549,6 +578,9 @@ async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         return
 
     reply = await guard.on_action(context.bot, q.from_user, action, arg, lang)
+    if reply is None:  # Show text: already sent privately
+        await q.answer(t("show.toast", lang, seconds=alerts.SHOW_SECONDS))
+        return
     await q.answer()
     await with_retry(context.bot.send_message, q.from_user.id, reply,
                      reply_to_message_id=q.message.message_id if q.message else None, log=log)

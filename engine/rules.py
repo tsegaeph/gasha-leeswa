@@ -75,8 +75,8 @@ INFO_REASONS = ("own_number", "hotline_number", "reporting_context", "quoted_for
 # with optional spaces, dots, dashes or brackets between any digits.
 PHONE_RE = re.compile(
     r"(?<![\d+])(?:\(?\+?\(?2[\s.\-]*5[\s.\-]*1\)?[\s.\-]*|0[\s.\-]*)[79](?:[\s.\-]*\d){8}(?!\d)")
-# Support hotlines (EWLA 7711, Setaweet 6388): sharing them is never doxxing.
-HOTLINES = frozenset({"7711", "6388"})
+# Support hotlines (EWLA 7711, police 991): sharing them is never doxxing.
+HOTLINES = frozenset({"7711", "991"})
 _DIGITS = re.compile(r"\d+")
 _HANDLE = re.compile(r"(?<![\w.])@[a-z0-9_]{3,}", re.IGNORECASE)
 
@@ -177,7 +177,7 @@ def find_phone_numbers(raw: str) -> list[str]:
 
 
 def only_hotlines(raw: str) -> bool:
-    """True when every number in the text is a support hotline (7711, 6388)."""
+    """True when every number in the text is a support hotline (7711, 991)."""
     numbers = _DIGITS.findall(raw)
     return bool(numbers) and all(n in HOTLINES for n in numbers)
 

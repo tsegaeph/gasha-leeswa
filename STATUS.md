@@ -50,7 +50,7 @@
     blackmail = exposure word + condition (ካል-/ካላ-, kal-/kala-, or/unless/if you
     don't) or demand (money + photos alone is no longer blackmail); doxxing
     words + address/@handle; phones with spaced/dotted digits or digits in
-    words; safe exemptions `own_number`, `hotline_number` (7711, 6388),
+    words; safe exemptions `own_number`, `hotline_number` (7711, 991),
     `quoted_for_help`, `reporting_context` — no model can override them.
   - GBV type model `models/gbv_types.joblib` (`training/train_gbv.py`): 6-class
     TF-IDF + LR on the AI team rows + Latin copies; grouped 5-fold CV accuracy
@@ -73,8 +73,8 @@
   - Forwarding: each message is classified on arrival and only the
     `classify()` result is kept (the text is never stored); after 4 s of quiet
     or the "✅ Done" button → summary (counts by type, highest severity, one
-    explanation line per type) and guidance by type + EWLA 7711 / Setaweet
-    6388 as text. (`gasha/flows.py`)
+    explanation line per type) and guidance by type + EWLA 7711 / police
+    991 as text (Setaweet 6388 removed in M5: the line closed in 2025). (`gasha/flows.py`)
   - `/clear`: deletes every tracked message id (hers and the bot's, via
     `deleteMessages`), wipes the session, replies with a recipe + "clear
     history" tip. Sessions auto-wipe from memory after 30 min of inactivity
@@ -145,7 +145,7 @@
     hiduna, agignuat, dewlulat, teyikuat, "go find her", "call her"); a bare
     place (አድራሻ, sefer, dorm, ክፍል, room) only with a call to action aimed
     at her. Not when it is the writer's own location ("my address", ቤቴ) or
-    only a hotline (7711, 6388); own-number exemption unchanged.
+    only a hotline (7711, 991); own-number exemption unchanged.
   - Model-only flags (no rule fired): `classify()` keeps severity low (was
     the type's severity) in every context; `engine.labels.model_only(result)`;
     Gasha's summary lists them as "Possible concern (<type>)" with a hedged
@@ -235,6 +235,42 @@
   - AGENTS.md rule 9, content (am + en), README; tests in
     `tests/test_zebegna.py` (523 total).
 
+- **M5** — standalone modules plus safety fixes (wiring into Gasha is next):
+  - Setaweet 6388 removed from content, docs and the hotline exemption (the
+    Alegnta line closed in 2025). Contacts are EWLA 7711 and police 991
+    (both also exempt from doxxing).
+  - Gasha deletes her secret-word message right after it unlocks the menu
+    (`delete_secret_word`); on failure the id stays tracked for /clear.
+  - Zebegna "👁 Show text" on every alert (second row; 4th button per batch
+    row), admins of that group only: sends the text privately (HTML) with
+    the trigger words in bold and the rule names in plain words, am + en
+    (`zebegna.rule_names` in content), and deletes it after 60 s. Spans come
+    from `classify(text, context="zebegna", highlights=True)`
+    (`engine/highlight.py`: rules re-run with each word left out / alone,
+    then shortest runs for repeated phrases); off by default, so Gasha's
+    results never point into the text.
+  - Lexicon: egelshalehu, egedlshalehu, emetashalehu, egodashalehu and
+    እገልሻለሁ, እገድልሻለሁ, እመታሻለሁ, እጎዳሻለሁ as threat verbs; አለበለዚያ /
+    alebeleziya / alebelezia / "otherwise" as conditions.
+    "etach wurejina anagrign alebeleziya egelshalehu" → threat, high (auto-
+    removed in Zebegna).
+  - `gasha/report.py`: `build_pdf(items, include_text=True)` → bytes, in
+    memory, bilingual: title, generated time (UTC+3), neutral intro, per
+    message received time / type / severity / SHA-256 / text (or hashes
+    only), escalation timeline (time order, "severity rises" marked), footer
+    on every page (EWLA 7711, police 991, "created by the person it
+    concerns"). Fonts: Noto Sans Ethiopic + Noto Sans (OFL) in
+    `assets/fonts/`, Ge'ez runs switched to the Ethiopic font.
+  - `gasha/referral.py`: `build_request()` (counts by type + highest
+    severity; model-only flags not counted; refuses without referral
+    consent) and async `send_request()` (httpx, 30 s timeouts, 3 attempts
+    with 1 s / 2 s backoff on network errors, 429 and 5xx; 4xx not retried).
+    Contract checks in `shared/referral_schema.py` (stdlib; unknown fields
+    such as names or phone numbers are rejected).
+  - `mock_dashboard/server.py` (stdlib): validates, prints, keeps requests in
+    memory, GET /api/requests lists them; a repeated ref is not stored twice.
+  - `tests/test_m5.py` (pypdf reads the PDF text layer; 583 tests total).
+
 Re-run: `python -m training.load_public && python -m training.train &&
 python -m training.train_gbv && python -m training.evaluate` (or only
 `python -m training.train_gbv && python -m training.evaluate_gbv` for the GBV part).
@@ -291,7 +327,8 @@ Roadmap: Afaan Oromoo and Tigrinya.
   the engine's per-message explanation. Amharic bot text (recipes, intro,
   guidance) is a draft: needs native-speaker review. The 30-min auto-wipe
   forgets the session but does not delete the chat messages (only /clear
-  does). The secret-word message stays in the chat until /clear.
+  does). The secret-word message is deleted on unlock (M5); if that fails
+  (e.g. > 48 h), it stays until /clear.
   Non-text forwards (photo without caption, voice) are ignored.
 - Zebegna: alert levels, alert history and evidence live in memory and
   are wiped on restart (admins keep the Start, it is Telegram's). After
@@ -306,5 +343,16 @@ Roadmap: Afaan Oromoo and Tigrinya.
   type, severity and explanation only. Restore posts the text only (not the
   photo/file) and as the bot, not the sender. Settings are wiped on restart
   (auto-remove back to ON).
-- Later milestones: check-in, consent, evidence PDF, referral, Gasha reading
-  handoff codes (Dec 5), mock dashboard.
+- M5 parts are standalone: the PDF and the referral are not yet offered in
+  Gasha (consent screens, check-in, sending the PDF, reading handoff codes
+  are the next task). Referral `need` / `urgency` / `safe_contact.method`
+  values beyond the AGENTS.md example are our proposal
+  (`shared/referral_schema.py`): confirm with the dashboard team. A retried
+  POST can arrive twice; it carries the same `ref` (the mock ignores the
+  repeat). `ref` is 4 random digits, so two referrals can collide.
+- Evidence PDF: emoji and scripts other than Ge'ez/Latin have no glyphs
+  (blank boxes); the SHA-256 is of the UTF-8 text as Gasha received it.
+  Amharic report labels are a draft (native-speaker review).
+- Show text highlighting is best effort (rules only, word by word); it
+  never changes the classification. A model-only flag has no highlights.
+- Verify EWLA 7711 answers before the demo.
