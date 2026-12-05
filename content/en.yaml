@@ -193,6 +193,93 @@ contacts: |-
   • EWLA — Ethiopian Women Lawyers Association, legal aid: 7711
   • Police: 991
 
+
+# ---------- After every summary: actions (gasha/main.py, gasha/support.py) ----------
+actions:
+  report_button: 📄 Evidence report
+  support_button: 🤝 Get support
+  clear_button: 🧹 Clear
+  expired: This button has expired. Forward a message or tap a newer button.
+
+# A Zebegna admin sent her a one-time link (/start <code>): one saved message.
+handoff_loaded: "📎 The admins of a group saved one message about you and sent you this link. I will not repeat its words; here is what it was about."
+
+evidence:
+  ask: |-
+    📄 Evidence report
+
+    Include the message text, or fingerprints only?
+    A fingerprint (SHA-256) can prove later that a message was not changed, without showing its words.
+  with_text: 📝 Include the text
+  hashes_only: 🔒 Fingerprints only
+  cancel: ✖️ Not now
+  cancelled: OK, no report was made.
+  nothing: There is nothing to put in a report yet. Forward a message first.
+  making: ⏳ Making your report…
+  caption: 📄 Your report. Save it somewhere safe (not on a shared phone). Tap 🧹 Clear or type /clear afterwards to remove it from this chat.
+  failed: Sorry, I could not make the report just now. Please try again in a moment.
+
+support:
+  stop_button: ✖️ Stop
+  "yes": "Yes"
+  "no": "No"
+  danger_q: |-
+    🤝 Get support — one tap for each question. You can stop at any time.
+
+    Are you in danger right now?
+  danger_now: |-
+    🚨 If you are in danger right now, call the police: 991.
+    If you can, go to a place where other people are. When you are able, continue below.
+  need_q: What do you need?
+  need:
+    protection: 🛡 Protection
+    medical: 🏥 Medical
+    counselling: 💬 Counselling
+    legal: ⚖️ Legal
+  method_q: |-
+    How can a caseworker reach you safely?
+    (Callback: the caseworker writes here first to arrange a call. Your phone number is never sent.)
+  method:
+    telegram_message: 💬 Telegram message
+    callback: 📞 Callback
+  window_q: When is a safe time to reach you?
+  window:
+    morning: 🌅 Morning (8–12)
+    afternoon: ☀️ Afternoon (12–17)
+    evening: 🌙 Evening (17–20)
+  consent_referral: Send a support request to a caseworker? Only these answers and the abuse counts are shared — no names, no messages.
+  consent_evidence: Also share your evidence report with the caseworker? It includes the text of the messages you forwarded here.
+  yes_send: ✅ Yes, send
+  no_send: ✖️ No, don't send
+  yes_share: ✅ Yes, share it
+  no_share: 🔒 No, keep it private
+  declined: OK. Nothing was sent. You can tap 🤝 Get support again at any time.
+  sending: ⏳ Sending your request…
+  sent: |-
+    ✅ Your request was sent.
+    Reference: {ref}
+
+    A caseworker will contact you {how}, {window}. Keep this reference: you can mention it to EWLA (7711) or the police (991).
+  how:
+    telegram_message: with a message here
+    callback: here first, to arrange a call
+  evidence_shared: 📄 Your evidence report was shared with the caseworker.
+  evidence_failed: Your request was sent, but I could not share the evidence report just now. That is OK — the caseworker can ask you for it, and you can always make it yourself with 📄 Evidence report.
+  down: |-
+    😔 I could not reach the support team just now. I am sorry.
+    Your answers are kept here for now (only in this chat, until /clear or 30 minutes of silence). Tap 🔁 Try again in a little while.
+
+    If you need help now:
+    • EWLA legal aid: 7711
+    • Police: 991
+  retry_button: 🔁 Try again
+
+# Sent through Gasha when a caseworker replies (deliver_caseworker_message).
+caseworker_message: |-
+  💬 Message about your request {ref}:
+
+  {text}
+
 # ---------- Evidence PDF (gasha/report.py) ----------
 # The PDF is bilingual: every label is shown as "Amharic / English".
 report:
@@ -218,6 +305,29 @@ report:
   contacts: "EWLA legal aid: 7711 · Police: 991"
   created_by: This report was created by the person it concerns.
   page: Page {n}
+  from_group: Saved from a group by its admins; only the fingerprint was kept, not the text.
+  # Emoji have no glyph in the PDF fonts: written as "[am / en]" (key: the emoji without U+FE0F).
+  emoji:
+    "🔪": knife
+    "🗡": dagger
+    "🔫": gun
+    "💣": bomb
+    "☠": skull and crossbones
+    "💀": skull
+    "🩸": drop of blood
+    "⚰": coffin
+    "🔥": fire
+    "👊": fist
+    "😡": angry face
+    "🤬": swearing face
+    "😂": laughing face
+    "📷": camera
+    "📸": camera
+    "🍑": peach
+    "🍆": eggplant
+    "💋": kiss mark
+    "😘": blowing a kiss
+    "❤": heart
 
 # ---------- Zebegna (@Zebegna_guardBot): group moderation ----------
 # Admin-facing text. Group lines are posted in both languages (am, then en).

@@ -10,7 +10,9 @@ with backoff 1 s, 2 s on network errors, timeouts, 429 and 5xx answers; a
 fact have arrived, so a retry can repeat it: the same `ref` is sent each
 time, so the dashboard can treat it as one request (the mock does).
 
-Wiring into Gasha's flow (consent screens, buttons) is a later task.
+With her second consent, the evidence PDF is uploaded afterwards:
+POST {DASHBOARD_URL}/api/requests/<ref>/evidence, multipart, field "file"
+(same timeouts and retries). Gasha's flow: gasha/support.py.
 """
 
 from __future__ import annotations
@@ -19,6 +21,7 @@ import asyncio
 import logging
 import os
 import secrets
+import string
 from datetime import datetime, timedelta, timezone
 
 import httpx
@@ -31,6 +34,10 @@ log = logging.getLogger("gasha.referral")
 
 DEFAULT_DASHBOARD_URL = "http://localhost:8001"
 PATH = "/api/requests"
+EVIDENCE_PATH = PATH + "/{ref}/evidence"
+EVIDENCE_FILENAME = "evidence.pdf"
+REF_ALPHABET = string.ascii_uppercase + string.digits
+REF_LENGTH = 8
 EAT = timezone(timedelta(hours=3), "EAT")  # Ethiopia, UTC+3 (no daylight saving)
 TIMEOUT = httpx.Timeout(READ_TIMEOUT, connect=CONNECT_TIMEOUT)
 
@@ -54,8 +61,10 @@ def dashboard_url() -> str:
 
 
 def new_ref() -> str:
-    """A random reference like GSH-0042 (shared with her so she can follow up)."""
-    return f"GSH-{secrets.randbelow(10_000):04d}"
+    """A random reference like GSH-7K2M9QXA: GSH- plus 8 uppercase letters
+    or digits (36^8 ≈ 2.8e12, so collisions are practically impossible).
+    Shown to her so she can follow up."""
+    return "GSH-" + "".join(secrets.choice(REF_ALPHABET) for _ in range(REF_LENGTH))
 
 
 def abuse_summary(results: list[dict]) -> dict:
@@ -101,21 +110,16 @@ def _retryable(status: int) -> bool:
     return status == 429 or status >= 500
 
 
-async def send_request(req: dict, base_url: str | None = None, *, attempts: int = SEND_ATTEMPTS,
-                       backoff: float = BACKOFF, transport: httpx.AsyncBaseTransport | None = None,
-                       timeout: httpx.Timeout = TIMEOUT) -> dict:
-    """POST the referral; return the dashboard's JSON answer.
-    Raises ValueError before sending if `req` breaks the contract, and
-    ReferralError if it cannot be delivered. Never logs the request."""
-    errors = validate(req)
-    if errors:
-        raise ValueError("; ".join(errors))
-    url = (base_url or dashboard_url()).rstrip("/") + PATH
+async def _post(url: str, what: str, *, attempts: int, backoff: float,
+                transport: httpx.AsyncBaseTransport | None, timeout: httpx.Timeout,
+                **request) -> dict:
+    """POST with retries (network errors, timeouts, 429, 5xx); 4xx never
+    retried. Returns the JSON answer ({} if none). Never logs the body."""
     async with httpx.AsyncClient(timeout=timeout, transport=transport) as client:
         for attempt in range(1, attempts + 1):
             last = attempt == attempts
             try:
-                resp = await client.post(url, json=req)
+                resp = await client.post(url, **request)
             except httpx.TransportError as e:  # connect error, timeout, dropped connection
                 if last:
                     raise ReferralError(f"dashboard not reachable ({type(e).__name__})") from e
@@ -131,13 +135,40 @@ async def send_request(req: dict, base_url: str | None = None, *, attempts: int 
                         detail = resp.json().get("errors") or []
                     except (ValueError, AttributeError):
                         detail = []
-                    raise ReferralError(f"dashboard rejected the referral (HTTP {resp.status_code})",
+                    raise ReferralError(f"dashboard rejected the {what} (HTTP {resp.status_code})",
                                         resp.status_code, detail)
                 if last:
                     raise ReferralError(f"dashboard error (HTTP {resp.status_code})", resp.status_code)
                 problem = f"HTTP {resp.status_code}"
             wait = backoff * 2 ** (attempt - 1)
-            log.warning("referral: %s on attempt %d/%d, retrying in %.0fs",
-                        problem, attempt, attempts, wait)
+            log.warning("%s: %s on attempt %d/%d, retrying in %.0fs",
+                        what, problem, attempt, attempts, wait)
             await asyncio.sleep(wait)
     raise ReferralError("no attempts made")  # attempts < 1
+
+
+async def send_request(req: dict, base_url: str | None = None, *, attempts: int = SEND_ATTEMPTS,
+                       backoff: float = BACKOFF, transport: httpx.AsyncBaseTransport | None = None,
+                       timeout: httpx.Timeout = TIMEOUT) -> dict:
+    """POST the referral; return the dashboard's JSON answer.
+    Raises ValueError before sending if `req` breaks the contract, and
+    ReferralError if it cannot be delivered. Never logs the request."""
+    errors = validate(req)
+    if errors:
+        raise ValueError("; ".join(errors))
+    url = (base_url or dashboard_url()).rstrip("/") + PATH
+    return await _post(url, "referral", attempts=attempts, backoff=backoff,
+                       transport=transport, timeout=timeout, json=req)
+
+
+async def upload_evidence(ref: str, pdf: bytes, base_url: str | None = None, *,
+                          attempts: int = SEND_ATTEMPTS, backoff: float = BACKOFF,
+                          transport: httpx.AsyncBaseTransport | None = None,
+                          timeout: httpx.Timeout = TIMEOUT) -> dict:
+    """Upload the evidence PDF for referral `ref` (only with her evidence
+    consent): multipart/form-data, field "file". Raises ReferralError if it
+    cannot be delivered. The PDF lives only in memory."""
+    url = (base_url or dashboard_url()).rstrip("/") + EVIDENCE_PATH.format(ref=ref)
+    files = {"file": (EVIDENCE_FILENAME, pdf, "application/pdf")}
+    return await _post(url, "evidence upload", attempts=attempts, backoff=backoff,
+                       transport=transport, timeout=timeout, files=files)

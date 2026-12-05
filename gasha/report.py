@@ -15,16 +15,20 @@ created by the person it concerns."
 
 Fonts (assets/fonts/, SIL OFL 1.1): Noto Sans Ethiopic for Ge'ez, Noto Sans
 for Latin script, digits and punctuation (the Ethiopic font has no Latin).
-Text is split into runs by script so each run uses the right font. Emoji and
-other scripts are not covered and may show as blank boxes.
+Text is split into runs by script so each run uses the right font. The fonts
+have no emoji, so emoji are written as a word in brackets ("🔪" -> "[ቢላዋ /
+knife]", names in content `report.emoji`, else the Unicode name); the SHA-256
+is still of the original text. Other scripts may show as blank boxes.
 
-Wiring into Gasha (consent screen, sending) is a later task.
+An item may have no text (a message saved from a group by Zebegna: Gasha
+only gets its fingerprint); the PDF then says so instead of the text.
 """
 
 from __future__ import annotations
 
 import hashlib
 import re
+import unicodedata
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
@@ -42,7 +46,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 
 from engine.labels import GBV_TYPES, SEVERITIES, model_only
-from shared.content import text
+from shared.content import get, text
 
 FONT_DIR = Path(__file__).resolve().parent.parent / "assets" / "fonts"
 FONTS = {  # registered name -> file
@@ -58,12 +62,24 @@ MARGIN = 18 * mm
 FOOTER_HEIGHT = 16 * mm
 
 
+# Emoji, pictographs, dingbats, arrows/symbols used as emoji, flags.
+_EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\u2190-\u21FF"
+                    "\u2300-\u23FF\u3030\u303D\u3297\u3299\u00A9\u00AE\u203C\u2049\u2122\u2139]")
+_JOINERS = re.compile("[\uFE0E\uFE0F\u200D\u20E3\U0001F3FB-\U0001F3FF]")  # variation, ZWJ, skin tone
+
+
 @dataclass
 class ReportItem:
-    """One saved message. `text` is the original text exactly as received."""
+    """One saved message. `text` is the original text exactly as received,
+    or None when only its fingerprint is known (`digest`, from a group)."""
     received_at: datetime
-    text: str
+    text: str | None
     result: dict  # classify() result
+    digest: str | None = None  # SHA-256 when there is no text
+
+    @property
+    def fingerprint(self) -> str:
+        return self.digest if self.text is None else sha256(self.text)
 
 
 def sha256(s: str) -> str:
@@ -93,6 +109,20 @@ def markup(s: str, bold: bool = False) -> str:
         part = escape(part)
         parts.append(f'<font name="{eth}">{part}</font>' if i % 2 else part)
     return "".join(parts).replace("\n", "<br/>")
+
+
+def emoji_word(ch: str) -> str:
+    """'[ቢላዋ / knife]' for a known emoji, else '[<unicode name>]'."""
+    names = {lang: get("report.emoji", lang) for lang in ("am", "en")}
+    if ch in names["en"]:
+        return f"[{names['am'][ch]} / {names['en'][ch]}]"
+    return f"[{unicodedata.name(ch, 'emoji').lower()}]"
+
+
+def replace_emoji(s: str) -> str:
+    """Emoji -> a word in brackets (the PDF fonts have no emoji glyphs).
+    Joiners, variation selectors and skin tones are dropped."""
+    return _EMOJI.sub(lambda m: emoji_word(m.group(0)), _JOINERS.sub("", s))
 
 
 def both(key: str, **fmt) -> str:
@@ -189,11 +219,13 @@ def build_pdf(items: list[ReportItem], include_text: bool = True,
             _field("received", fmt_time(item.received_at), st["base"]),
             _field("type", type_label(item.result), st["base"]),
             _field("severity", severity_label(severity_of(item.result)), st["base"]),
-            _field("sha256", sha256(item.text), st["hash"]),
+            _field("sha256", item.fingerprint or "—", st["hash"]),
         ]
-        if include_text:
+        if include_text and item.text is None:
+            story.append(_field("text", both("from_group"), st["base"]))
+        elif include_text:
             story += [Paragraph(f"<b>{markup(both('text'), bold=True)}:</b>", st["base"]),
-                      Paragraph(markup(item.text) or "—", st["quote"])]
+                      Paragraph(markup(replace_emoji(item.text)) or "—", st["quote"])]
 
     story.append(Paragraph(markup(both("timeline"), bold=True), st["h2"]))
     for n, item, rises in steps:

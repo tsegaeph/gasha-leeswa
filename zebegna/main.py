@@ -49,7 +49,7 @@ from telegram.ext import (Application, CallbackQueryHandler, CommandHandler,
 from engine.classify import classify
 from shared.botutil import application_builder, make_error_handler, require_token, with_retry
 from shared.content import LANGS
-from shared.handoff import HandoffStore, default_store, link as handoff_link
+from shared.handoff import HandoffStore, default_store, handoff_item, link as handoff_link
 from zebegna import alerts
 from zebegna.alerts import admin_lang, group_text, t
 from zebegna.evidence import (AUTO_REMOVED, KEPT, PENDING, REMOVED, RESTORED, EvidenceStore,
@@ -464,7 +464,8 @@ class Guard:
             return await self._restore(bot, eid, meta, user, name, lang)
 
         if action == alerts.SUPPORT:
-            code = self.handoff.create(eid)
+            record = self.evidence.get(eid)
+            code = self.handoff.create(eid, handoff_item(record) if record else None)
             return t("button.support", lang, link=handoff_link(code))
         return t("button.expired", lang)
 

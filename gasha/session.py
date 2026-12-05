@@ -1,10 +1,13 @@
 """In-memory sessions for Gasha. Nothing here is ever written to disk.
 
 A session holds: whether the secret menu is open, the ids of every message
-in the chat (hers and the bot's, so /clear can delete them),
-and the engine results of forwarded messages waiting to be summarised. The
-message text itself is never stored: each message is classified on arrival
-and only the result (types, severity, reasons) is kept until the summary.
+in the chat (hers and the bot's, so /clear can delete them), the engine
+results of forwarded messages waiting to be summarised, and the session's
+evidence (received time, text, result) so she can ask for an evidence PDF
+or a referral. The text stays in memory only, is never logged or written to
+disk, and is dropped on /clear or after 30 minutes of silence. A message
+saved by Zebegna (handoff link) has no text, only its fingerprint.
+The support check-in answers live here too, until sent or declined.
 
 Her language choice ("am" / "en") is kept apart from the session, in memory
 only, so it survives /clear and the 30-minute expiry (it is only the recipe
@@ -17,6 +20,8 @@ import asyncio
 import time
 from dataclasses import dataclass, field
 from typing import Callable
+
+from gasha.report import ReportItem
 
 SESSION_TIMEOUT = 30 * 60  # seconds of inactivity before a session is wiped
 BATCH_WAIT = 4.0  # seconds without a new forward before the summary
@@ -32,14 +37,24 @@ class Session:
     pending: list[dict] = field(default_factory=list)  # classify() results only
     ack_sent: bool = False
     timer: asyncio.Task | None = field(default=None, repr=False)
+    evidence: list[ReportItem] = field(default_factory=list, repr=False)  # memory only
+    checkin: object | None = None  # gasha.support.Checkin while she answers
+    handoff_waiting: list[dict] = field(default_factory=list)  # results to show after the intro
 
     def track(self, message_id: int | None) -> None:
         """Remember a message id (hers or the bot's) for deletion on /clear."""
         if message_id is not None and message_id not in self.message_ids:
             self.message_ids.append(message_id)
 
-    def add_result(self, result: dict) -> None:
+    def add_result(self, result: dict, item: ReportItem | None = None) -> None:
+        """Queue a result for the summary; keep `item` as session evidence."""
         self.pending.append(result)
+        if item is not None:
+            self.evidence.append(item)
+
+    def results(self) -> list[dict]:
+        """classify() results of all the session's evidence."""
+        return [i.result for i in self.evidence]
 
     def take_pending(self) -> list[dict]:
         """Return and forget the results waiting to be summarised."""
@@ -56,6 +71,9 @@ class Session:
         """Forget everything (the object is dropped from the store too)."""
         self.cancel_timer()
         self.pending.clear()
+        self.evidence.clear()
+        self.handoff_waiting.clear()
+        self.checkin = None
         self.message_ids.clear()
         self.unlocked = False
         self.intro_seen = False

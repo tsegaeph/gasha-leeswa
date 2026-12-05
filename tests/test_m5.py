@@ -324,7 +324,7 @@ def test_client_against_mock(mock_server):
     again = asyncio.run(referral.send_request(_request(), url))  # a retry of the same ref
     assert again["duplicate"] is True
     listed = httpx.get(f"{url}/api/requests").json()["requests"]
-    assert listed == [_request()]
+    assert listed == [{**_request(), "evidence": "no"}]
     printed = out.getvalue()
     assert "GSH-0042" in printed and "threat 1" in printed and "severity high" in printed
 

@@ -8,7 +8,13 @@ POST /api/requests  validate against the contract (shared/referral_schema.py),
                     201 {"ok": true, "ref": ...}      new request
                     200 {"ok": true, "duplicate": true} same ref again (a retry)
                     400 {"ok": false, "errors": [...]} contract broken
-GET  /api/requests  {"requests": [...]} every request received since start.
+GET  /api/requests  {"requests": [...]} every request received since start,
+                    each with "evidence": "yes" / "no" (PDF uploaded or not).
+POST /api/requests/<ref>/evidence   multipart/form-data, field "file" (PDF,
+                    max 10 MB): keep it in memory for that referral.
+                    201 {"ok": true, "ref": ..., "bytes": n}
+                    404 unknown ref, 400 no "file" part / not a PDF
+GET  /api/requests/<ref>/evidence   the PDF (to look at it during a demo).
 
 Nothing is written to disk; stopping the server forgets everything.
 """
@@ -16,7 +22,10 @@ Nothing is written to disk; stopping the server forgets everything.
 from __future__ import annotations
 
 import argparse
+import email.parser
+import email.policy
 import json
+import re
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -25,12 +34,30 @@ from shared.referral_schema import FIELDS, GBV_TYPES, validate
 
 PATH = "/api/requests"
 MAX_BODY = 64 * 1024
+MAX_EVIDENCE = 10 * 1024 * 1024
+EVIDENCE_RE = re.compile(r"^/api/requests/(GSH-[A-Z0-9]{4,12})/evidence/?$")
+
+
+def pdf_from_multipart(content_type: str, body: bytes) -> bytes | None:
+    """The bytes of the "file" part of a multipart/form-data body, or None."""
+    if not content_type.lower().startswith("multipart/form-data"):
+        return None
+    msg = email.parser.BytesParser(policy=email.policy.HTTP).parsebytes(
+        b"Content-Type: " + content_type.encode("latin-1") + b"\r\n\r\n" + body)
+    if not msg.is_multipart():
+        return None
+    for part in msg.iter_parts():
+        if part.get_param("name", header="content-disposition") == "file":
+            data = part.get_payload(decode=True)
+            return data if isinstance(data, bytes) else None
+    return None
 
 
 class Store:
     def __init__(self):
         self.lock = threading.Lock()
         self.requests: list[dict] = []
+        self.evidence: dict[str, bytes] = {}  # ref -> PDF (memory only)
 
     def add(self, req: dict) -> bool:
         """Keep `req`; False if its ref was already received (a client retry)."""
@@ -40,9 +67,23 @@ class Store:
             self.requests.append(req)
             return True
 
-    def all(self) -> list[dict]:
+    def has(self, ref: str) -> bool:
         with self.lock:
-            return list(self.requests)
+            return any(r["ref"] == ref for r in self.requests)
+
+    def add_evidence(self, ref: str, pdf: bytes) -> None:
+        with self.lock:
+            self.evidence[ref] = pdf
+
+    def get_evidence(self, ref: str) -> bytes | None:
+        with self.lock:
+            return self.evidence.get(ref)
+
+    def all(self) -> list[dict]:
+        """Every request, with "evidence": "yes" if its PDF was uploaded."""
+        with self.lock:
+            return [{**r, "evidence": "yes" if r["ref"] in self.evidence else "no"}
+                    for r in self.requests]
 
 
 def describe(req: dict) -> str:
@@ -74,11 +115,44 @@ def make_handler(store: Store, out=sys.stdout):
             self.wfile.write(data)
 
         def do_GET(self):  # noqa: N802 - http.server naming
+            m = EVIDENCE_RE.match(self.path)
+            if m:
+                pdf = store.get_evidence(m.group(1))
+                if pdf is None:
+                    return self._json(404, {"ok": False, "errors": ["no evidence for this ref"]})
+                self.send_response(200)
+                self.send_header("Content-Type", "application/pdf")
+                self.send_header("Content-Length", str(len(pdf)))
+                self.end_headers()
+                self.wfile.write(pdf)
+                return
             if self.path.rstrip("/") != PATH:
                 return self._json(404, {"ok": False, "errors": ["not found"]})
             self._json(200, {"requests": store.all()})
 
+        def _evidence(self, ref: str):
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                length = -1
+            if not 0 < length <= MAX_EVIDENCE:
+                return self._json(400, {"ok": False, "errors": ["body: multipart PDF required (max 10 MB)"]})
+            body = self.rfile.read(length)
+            if not store.has(ref):
+                return self._json(404, {"ok": False, "errors": [f"unknown ref {ref}"]})
+            pdf = pdf_from_multipart(self.headers.get("Content-Type") or "", body)
+            if pdf is None:
+                return self._json(400, {"ok": False, "errors": ['multipart field "file" required']})
+            if not pdf.startswith(b"%PDF-"):
+                return self._json(400, {"ok": False, "errors": ["file: not a PDF"]})
+            store.add_evidence(ref, pdf)
+            print(f"📎 evidence for {ref}: PDF, {len(pdf):,} bytes (in memory)", file=out, flush=True)
+            self._json(201, {"ok": True, "ref": ref, "bytes": len(pdf)})
+
         def do_POST(self):  # noqa: N802
+            m = EVIDENCE_RE.match(self.path)
+            if m:
+                return self._evidence(m.group(1))
             if self.path.rstrip("/") != PATH:
                 return self._json(404, {"ok": False, "errors": ["not found"]})
             try:

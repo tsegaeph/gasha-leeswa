@@ -303,6 +303,50 @@
     stays encrypted in memory for 7 days as before.
   - `tests/test_language_alerts.py` (636 tests total).
 
+- **M7 (Dec 5)** — Gasha full flow, end to end, all in her language (am/en):
+  - `/start <code>`: a valid, unused Zebegna handoff code unlocks the real
+    menu (language question first if needed), shows welcome + "Before you
+    start", then "📎 The admins of a group saved one message about you" +
+    its summary. The code now carries `shared.handoff.handoff_item` (result
+    without highlights, SHA-256, time; never the text, sender or group);
+    Gasha loads it as one session item without text. Invalid / used /
+    expired code → normal recipe start.
+  - After every summary (and the handoff summary): [📄 Evidence report]
+    [🤝 Get support] [🧹 Clear] (`gasha/support.py`). Stale buttons after
+    /clear or expiry do nothing (still a recipe bot).
+  - Evidence report: "Include the message text, or fingerprints only?" →
+    PDF built in memory, sent as `recipe_notes.pdf`, dropped. Forwarded
+    texts are now kept **in memory** in the session for this (and the
+    evidence upload), wiped on /clear / 30-min expiry, never logged or on
+    disk. PDF: emoji → "[ቢላዋ / knife]" (`report.emoji` in content, else the
+    Unicode name); the SHA-256 is still of the original text. Handoff items
+    show their fingerprint and "only the fingerprint was kept".
+  - Get support check-in, one tap each, ✖️ Stop at every step: in danger?
+    (Yes → police 991 first) → need (protection / medical / counselling /
+    legal) → contact (Telegram message / callback) → window (morning
+    08–12, afternoon 12–17, evening 17–20) → consent 1 (referral: "no
+    names, no messages") → consent 2 (evidence report, asked only when the
+    session has evidence). Declining anywhere sends nothing and says so.
+  - Referral via `gasha/referral.py`: urgency immediate / soon; ref
+    `GSH-` + 8 random uppercase letters/digits; with consent 2 the PDF (with
+    text) is uploaded to `/api/requests/<ref>/evidence` (multipart "file",
+    same timeouts/retries, `upload_evidence`); upload failure → the
+    referral counts and she is told kindly. Dashboard down or rejecting →
+    kind message with EWLA 7711 + police 991 and 🔁 Try again (same ref,
+    answers kept in the session until /clear or expiry).
+  - Schema: urgency `soon`, method `callback` added; ref pattern
+    `GSH-[A-Z0-9]{4,12}`.
+  - Caseworker replies: `support.RefRoutes` (ref → chat id + language, memory,
+    7 days, swept with the sessions; /clear removes her refs) and
+    `gasha.main.deliver_caseworker_message(app, ref, text)` → "💬 Message
+    about your request <ref>:" in her language; False if unknown/expired.
+  - Mock dashboard: `POST /api/requests/<ref>/evidence` (multipart, PDF only,
+    10 MB, memory), `GET /api/requests/<ref>/evidence` returns it, and
+    `GET /api/requests` shows `"evidence": "yes"/"no"` per request.
+  - `tests/test_gasha_flow.py` (44 tests: every decline step, used/expired
+    handoff code, dashboard down + retry, upload fails, caseworker delivery);
+    681 tests total. A timing-sensitive Zebegna batch test got a longer wait.
+
 Re-run: `python -m training.load_public && python -m training.train &&
 python -m training.train_gbv && python -m training.evaluate` (or only
 `python -m training.train_gbv && python -m training.evaluate_gbv` for the GBV part).
@@ -376,15 +420,20 @@ Roadmap: Afaan Oromoo and Tigrinya.
   versions on admins' devices if they copied or forwarded them. Restore posts the text only (not the
   photo/file) and as the bot, not the sender. Settings are wiped on restart
   (auto-remove back to ON).
-- M5 parts are standalone: the PDF and the referral are not yet offered in
-  Gasha (consent screens, check-in, sending the PDF, reading handoff codes
-  are the next task). Referral `need` / `urgency` / `safe_contact.method`
-  values beyond the AGENTS.md example are our proposal
-  (`shared/referral_schema.py`): confirm with the dashboard team. A retried
-  POST can arrive twice; it carries the same `ref` (the mock ignores the
-  repeat). `ref` is 4 random digits, so two referrals can collide.
-- Evidence PDF: emoji and scripts other than Ge'ez/Latin have no glyphs
-  (blank boxes); the SHA-256 is of the UTF-8 text as Gasha received it.
+- Referral `need` / `urgency` / `safe_contact.method` values and the
+  evidence upload endpoint are our proposal (`shared/referral_schema.py`,
+  AGENTS.md): confirm with the dashboard team. A retried POST can arrive
+  twice; it carries the same `ref` (the mock ignores the repeat).
+  `evidence_shared: true` means she consented; whether the PDF actually
+  arrived is the dashboard's evidence endpoint (the mock's "evidence" field).
+- Caseworker replies: `deliver_caseworker_message` exists but nothing calls
+  it yet (no HTTP endpoint into Gasha). Refs, like sessions, are memory only:
+  a restart forgets them. "Callback" relies on the caseworker writing
+  through Gasha first; her number is never in the request.
+- Forwarded text now stays in Gasha's memory for the session (evidence
+  report). The 30-min expiry drops it; the chat messages stay until /clear.
+- Evidence PDF: emoji become bracketed words; scripts other than Ge'ez/Latin
+  have no glyphs (blank boxes); the SHA-256 is of the UTF-8 text as Gasha received it.
   Amharic report labels are a draft (native-speaker review).
 - Alert highlighting is best effort (rules only, word by word); it never
   changes the classification. A model-only flag has no highlights.

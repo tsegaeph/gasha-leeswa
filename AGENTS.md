@@ -52,7 +52,7 @@ gasha-leeswa/
     classify.py    # classify(text) -> dict (contract below)
     explain.py     # explanation templates (am, en)
   content/         # am.yaml, en.yaml: all bot text, guidance by abuse type
-  gasha/           # main.py, disguise.py, flows.py, report.py, referral.py
+  gasha/           # main.py, disguise.py, flows.py, session.py, support.py, report.py, referral.py
   zebegna/         # main.py, moderation.py, alerts.py
   shared/          # handoff codes Zebegna -> Gasha (in memory, one-time, 7-day expiry)
   training/        # load_public.py, generate_gbv.py, train.py, evaluate.py
@@ -106,16 +106,45 @@ Subtle reasons (`engine/subtle.py`, patterns in `engine/lexicon/subtle.yaml`): p
 
 ## Referral contract (to the partner dashboard)
 
+Sent only after her consent ("Send a support request to a caseworker?").
+
 ```json
 POST {DASHBOARD_URL}/api/requests
-{"ref":"GSH-0042","need":"protection","urgency":"immediate",
- "safe_contact":{"method":"telegram_message","window":"10:00-12:00"},
+{"ref":"GSH-7K2M9QXA","need":"protection","urgency":"immediate",
+ "safe_contact":{"method":"telegram_message","window":"08:00-12:00"},
  "abuse_summary":{"threat":3,"doxxing":1,"severity":"high"},
- "evidence_shared":false,"consent":{"referral":true,"evidence":false},
+ "evidence_shared":true,"consent":{"referral":true,"evidence":true},
  "created_at":"2026-12-05T11:20:00+03:00"}
 ```
 
-No names, phone numbers or message text unless evidence consent is true.
+- `ref`: `GSH-` + 8 random uppercase letters/digits; shown to her. A retry
+  re-sends the same `ref` (treat it as one request).
+- `need`: protection | medical | counselling | legal (also accepted: shelter, other).
+- `urgency`: `immediate` (she said she is in danger now) | `soon`.
+- `safe_contact.method`: `telegram_message` | `callback` (the caseworker
+  writes through Gasha first to arrange a call; no phone number is ever
+  sent). `window`: morning `08:00-12:00`, afternoon `12:00-17:00`,
+  evening `17:00-20:00`.
+- `abuse_summary`: counts by GBV type over the session (model-only flags not
+  counted) and the highest severity. No names, phone numbers or message text;
+  unknown fields are rejected (`shared/referral_schema.py`).
+- `evidence_shared` / `consent.evidence`: her second consent ("Also share
+  your evidence report?"). Only then, after the request is accepted:
+
+```
+POST {DASHBOARD_URL}/api/requests/<ref>/evidence
+Content-Type: multipart/form-data; field "file" = the evidence PDF (with message text)
+```
+
+Same timeouts and retries as the request (30 s, 3 attempts, backoff 1 s/2 s
+on network errors, 429, 5xx; 4xx not retried). If the upload fails the
+referral still counts and she is told. The PDF is built in memory and dropped.
+
+Caseworker replies: Gasha keeps ref -> her chat id and language in memory
+(7 days; /clear removes it). `gasha.main.deliver_caseworker_message(app, ref,
+text)` sends "💬 Message about your request <ref>:" + text in her language and
+returns False for an unknown/expired ref. The dashboard's HTTP call into it is
+not built yet.
 
 ## Environment
 

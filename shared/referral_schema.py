@@ -26,12 +26,14 @@ GBV_TYPES = ("threat", "blackmail", "doxxing", "stalking_control", "sexual_haras
 SEVERITIES = ("none", "low", "medium", "high")
 
 NEEDS = ("protection", "legal", "counselling", "shelter", "medical", "other")
-URGENCIES = ("immediate", "within_24h", "this_week")
-CONTACT_METHODS = ("telegram_message",)
+URGENCIES = ("immediate", "soon", "within_24h", "this_week")
+# "callback": the caseworker first writes through Gasha to arrange a call;
+# her phone number is never part of the request.
+CONTACT_METHODS = ("telegram_message", "callback")
 
 FIELDS = ("ref", "need", "urgency", "safe_contact", "abuse_summary", "evidence_shared",
           "consent", "created_at")
-REF_RE = re.compile(r"^GSH-\d{4,}$")
+REF_RE = re.compile(r"^GSH-[A-Z0-9]{4,12}$")
 WINDOW_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$")
 
 
@@ -57,7 +59,7 @@ def validate(req) -> list[str]:
 
     ref = req.get("ref")
     if "ref" in req and not (isinstance(ref, str) and REF_RE.match(ref)):
-        errors.append('ref: must look like "GSH-0042"')
+        errors.append('ref: must look like "GSH-7K2M9QXA"')
     if "need" in req and req["need"] not in NEEDS:
         errors.append(f"need: one of {', '.join(NEEDS)}")
     if "urgency" in req and req["urgency"] not in URGENCIES:

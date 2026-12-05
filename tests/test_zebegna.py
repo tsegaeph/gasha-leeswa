@@ -411,7 +411,7 @@ def test_auto_removed_in_batch_get_restore_buttons():
         assert await g.flag(bot, msg(6), result()) == zb.BATCHED  # removed, alert batched
         assert await g.flag(bot, msg(7), UNSURE) == zb.BATCHED
         assert (GROUP, 6) in bot.deleted
-        await asyncio.sleep(0.05)
+        await asyncio.sleep(0.3)  # batch_wait 0.01; generous for a busy CPU
     run(go())
     body, kw = bot.to(ADMIN)[-1]
     rows = kw["reply_markup"].inline_keyboard
