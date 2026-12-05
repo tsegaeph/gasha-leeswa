@@ -510,3 +510,153 @@ zebegna:
       💜 ይህን ሊንክ ጥቃቱ ለደረሰባት ሴት በግል ያስተላልፉ። የግል የድጋፍ ቦት ይከፍታል (ለደህንነቷ የምግብ አሰራር ቦት ይመስላል)። ሊንኩ አንድ ጊዜ ብቻ ይሰራል፤ በ7 ቀን ውስጥ ጊዜው ያልፋል።
 
       {link}
+
+# ---------- የጉዳይ ባለሙያ ዳሽቦርድ (dashboard/) ----------
+# DRAFT — needs native-speaker review.
+dashboard:
+  title: ጋሻ — የጉዳይ ባለሙያ ዳሽቦርድ
+  switch_lang: English
+  logout: ውጣ
+  back: ወደ ጉዳዮች ዝርዝር ተመለስ
+  privacy_strip: ጉዳዮች የሚለዩት በመከታተያ ቁጥር ብቻ ነው። ሁሉም ነገር በማስታወሻ (memory) ብቻ ይቀመጣል፤ ሲዘጋ ይጠፋል። በማስታወሻዎች ውስጥ ስም ወይም የመገኛ መረጃ በፍጹም አትጻፉ።
+  severity_label: ክብደት
+  login:
+    title: የጉዳይ ባለሙያ መግቢያ
+    username: ስም
+    password: የይለፍ ቃል
+    submit: ግባ
+    expired: ለ30 ደቂቃ ምንም እንቅስቃሴ ስላልነበረ ወጥተዋል። እባክዎ እንደገና ይግቡ።
+    note: መለያዎች በአስተዳዳሪው ይዘጋጃሉ (DASHBOARD_USERS)። ከዚህ ኮምፒውተር ሲሄዱ ይውጡ።
+  directory:
+    title: የሪፈራል ማውጫ
+    not_set: አልተሞላም
+    hint: የተረጋገጡ ቁጥሮች ብቻ ተዘርዝረዋል (dashboard/directory.yaml)።
+  queue:
+    title: የጉዳዮች ዝርዝር
+    in_progress: በሂደት ላይ
+    open: ክፍት (ያልተዘጉ)
+    all: ሁሉም
+    any: ማንኛውም
+    search: በመከታተያ ቁጥር ፈልግ
+    apply: ተግብር
+    empty: የሚዛመድ ጉዳይ የለም።
+    sort_note: በአጣዳፊነት፣ ከዚያም ቀድሞ በደረሰው ተደርድሯል።
+    auto_refresh: በየ10 ሰከንዱ ይታደሳል።
+  col:
+    ref: መከታተያ ቁጥር
+    received: የደረሰበት
+    urgency: አጣዳፊነት
+    need: ፍላጎት
+    severity: ከፍተኛው ክብደት
+    evidence: ማስረጃ
+    contact: የመገኛ መንገድ
+    status: ሁኔታ
+  urgency:
+    immediate: አስቸኳይ — አሁን አደጋ ላይ
+    soon: በቅርቡ
+    within_24h: በ24 ሰዓት ውስጥ
+    this_week: በዚህ ሳምንት
+  need:
+    protection: ጥበቃ
+    legal: የሕግ ድጋፍ
+    counselling: የምክር አገልግሎት
+    shelter: መጠለያ
+    medical: ሕክምና
+    other: ሌላ
+  status:
+    new: አዲስ
+    accepted: ተቀብሏል
+    contacted: ተገናኝቷል
+    in_progress: ድጋፍ በሂደት ላይ
+    follow_up: ክትትል
+    closed: ተዘግቷል
+  contact:
+    gasha: በጋሻ በኩል ብቻ
+    username: የቴሌግራም መለያ ስም
+    phone: የስልክ ጥሪ
+  evidence:
+    "yes": ማስረጃ አለ
+    "no": ማስረጃ የለም
+    title: የማስረጃ ሪፖርት
+    not_consented: የማስረጃ ሪፖርቷን ለማጋራት አልተስማማችም።
+    download: PDF አውርድ
+    delete: ማስረጃውን አጥፋ
+    delete_confirm: ይህ የማስረጃ ሪፖርት እስከመጨረሻው ይጥፋ?
+    auto_delete: ማስረጃው ከደረሰ ከ30 ቀን በኋላ በራሱ ይጠፋል።
+    gone_deleted: የማስረጃ ሪፖርቱ ጠፍቷል።
+    gone_expired: የማስረጃ ሪፖርቱ ከ30 ቀን በኋላ በራሱ ጠፍቷል።
+    waiting: ለማጋራት ተስማምታለች፤ ሪፖርቱ ገና አልደረሰም።
+  case:
+    received: የደረሰበት
+    contact_title: እንዴት ማግኘት ይቻላል
+    only_window: "በዚህ ሰዓት ብቻ ያግኟት፦ {window}"
+    outside_now: አሁን ከደህንነቱ የተጠበቀ ሰዓቷ ውጪ ነው።
+    gasha_only: በጋሻ በኩል ብቻ እንድትገኝ መርጣለች። ከታች "በጋሻ በኩል መልዕክት ላኩላት" የሚለውን ይጠቀሙ።
+    reveal: የመገኛ መረጃውን አሳይ
+    reveal_note: ማሳየቱ በኦዲት መዝገቡ ይመዘገባል።
+    reveal_assign_first: መጀመሪያ ጉዳዩን ለራስዎ ይመድቡ።
+    revealed_note: ለእርስዎ አንድ ጊዜ ብቻ ታይቷል፤ በዚህ ገጽ ላይ አይቀመጥም። በኦዲት መዝገቡ ተመዝግቧል።
+    contact_deleted: ጉዳዩ ሲዘጋ የመገኛ መረጃው ጠፍቷል።
+    abuse_title: የተዘገቡ ጥቃቶች
+    no_counts: የጥቃት ቁጥር የለም።
+    consent_title: ፈቃድ
+    consent_referral: ሪፈራል
+    consent_evidence: የማስረጃ ሪፖርቱን ማጋራት
+    work_title: የጉዳይ ሥራ
+    assigned: የተመደበው ለ
+    nobody: ገና ለማንም
+    assign_me: ለእኔ መድብ
+    new_status: ቀጣይ ሁኔታ
+    note: አጭር ማስታወሻ
+    note_reminder: ስም፣ ስልክ ቁጥር፣ የመለያ ስም ወይም አድራሻ አይጻፉ።
+    change_status: ሁኔታውን ቀይር
+  message:
+    title: በጋሻ በኩል መልዕክት ላኩላት
+    intro: ለሁሉም የመገኛ መንገዶች ደህንነቱ የተጠበቀ የመጀመሪያ ግንኙነት። በጋሻ ቻት ውስጥ፣ በቋንቋዋ ርዕስ ይደርሳታል።
+    label: መልዕክት
+    confirm_outside: ቢሆንም ላክ፣ ከደህንነቱ የተጠበቀ ሰዓቷ ውጪ
+    send: በጋሻ በኩል ላክ
+  message_templates:
+    hello: ሰላም፣ ስለ ጥያቄሽ የምጽፍልሽ የጉዳይ ባለሙያ ነኝ። አሁን ለመነጋገር ደህንነትሽ የተጠበቀ ነው?
+    when: ለመነጋገር ጥሩና ደህንነቱ የተጠበቀ ሰዓት መቼ ነው? እዚሁ መመለስ ትችያለሽ።
+    resources: አደጋ ላይ ከሆንሽ ለፖሊስ 991 ደውዪ። የኢሴጠማ (EWLA) የሕግ ድጋፍ፦ 7711።
+  flash:
+    status_changed: ሁኔታው ተቀይሯል።
+    evidence_deleted: የማስረጃ ሪፖርቱ ጠፍቷል።
+    delivered: በጋሻ በኩል ደርሷታል።
+    failed: "አልደረሰም፦ የመከታተያ ቁጥሩ ጊዜው አልፎበታል፣ ወይም ቻቱን አጽድታለች (/clear)።"
+  errors:
+    unknown_case: በዚህ መከታተያ ቁጥር ጉዳይ የለም።
+    closed: ይህ ጉዳይ ተዘግቷል።
+    not_assigned: መጀመሪያ ጉዳዩን ለራስዎ ይመድቡ።
+    bad_status: ይህ የሁኔታ ለውጥ አይፈቀድም።
+    note_required: እባክዎ አጭር ማስታወሻ ይጻፉ።
+    note_too_long: ማስታወሻው በጣም ረጅም ነው (ቢበዛ 500 ፊደል)።
+    note_identifying: ማስታወሻው ስልክ ቁጥር ወይም የመለያ ስም የያዘ ይመስላል። እባክዎ የሚለዩ መረጃዎችን ያስወግዱ።
+    no_contact: ለዚህ ጉዳይ የመገኛ መረጃ የለም።
+    no_evidence: ለዚህ ጉዳይ የማስረጃ ሪፖርት የለም።
+    no_evidence_consent: ማስረጃ ለማጋራት አልተስማማችም።
+    csrf: ቅጹ ጊዜው አልፎበታል። እባክዎ እንደገና ይሞክሩ።
+    login_failed: ስም ወይም የይለፍ ቃል ተሳስቷል።
+    locked: ብዙ ያልተሳኩ ሙከራዎች። ከ5 ደቂቃ በኋላ እንደገና ይሞክሩ።
+    outside_window_confirm: ከደህንነቱ የተጠበቀ ሰዓቷ ውጪ ነው። አሁን ለመላክ "ቢሆንም ላክ" የሚለውን ምልክት ያድርጉ።
+    message_empty: እባክዎ መልዕክት ይጻፉ።
+    message_too_long: መልዕክቱ በጣም ረጅም ነው (ቢበዛ {n} ፊደል)።
+    gasha_offline: ጋሻ አልተገናኘም (ዳሽቦርዱ ብቻውን እየሠራ ነው)፤ ስለዚህ መልዕክቶች ሊደርሱ አይችሉም።
+  audit:
+    title: የኦዲት መዝገብ
+    when: መቼ
+    who: ማን
+    what: ምን
+    received: ሪፈራል ደርሷል
+    evidence_received: የማስረጃ ሪፖርት ደርሷል (የተመሰጠረ)
+    assigned: ተመድቧል
+    status: ሁኔታ ተቀይሯል
+    contact_revealed: የመገኛ መረጃ ታይቷል
+    contact_deleted_closed: የመገኛ መረጃ ጠፍቷል (ጉዳዩ ተዘግቷል)
+    evidence_viewed: ማስረጃ ታይቷል
+    evidence_downloaded: ማስረጃ ወርዷል
+    evidence_deleted: ማስረጃ ጠፍቷል
+    evidence_expired: ማስረጃ በራሱ ጠፍቷል (30 ቀን)
+    message_delivered: በጋሻ በኩል የተላከ መልዕክት ደርሷል
+    message_failed: በጋሻ በኩል የተላከ መልዕክት አልደረሰም

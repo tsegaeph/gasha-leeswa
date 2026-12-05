@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block main %}
+<section class="card login">
+  <h1>{{ t('login.title') }}</h1>
+  {% if expired %}<div class="flash flash-info" role="status">⏱ {{ t('login.expired') }}</div>{% endif %}
+  {% if error %}<div class="flash flash-error" role="alert">⚠️ {{ error }}</div>{% endif %}
+  <form method="post" action="/login" autocomplete="off">
+    <input type="hidden" name="csrf" value="{{ pre }}">
+    <label>{{ t('login.username') }}<input name="username" required maxlength="64" autocapitalize="none"></label>
+    <label>{{ t('login.password') }}<input name="password" type="password" required></label>
+    <button type="submit" class="btn btn-primary">{{ t('login.submit') }}</button>
+  </form>
+  <p class="hint">🔒 {{ t('login.note') }}</p>
+</section>
+{% endblock %}

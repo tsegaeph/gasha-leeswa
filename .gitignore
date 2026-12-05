@@ -9,3 +9,8 @@ __pycache__/
 models/candidates/
 models/transformer/
 models/gbv_transformer/
+
+# editor swap/backup files (a swap of .env holds secrets)
+*.swp
+*.swo
+*~

@@ -516,3 +516,153 @@ zebegna:
       💜 Forward this link privately to the woman who was targeted. It opens a private support bot (it looks like a recipe bot, for her safety). The link works once and expires in 7 days.
 
       {link}
+
+# ---------- Caseworker dashboard (dashboard/) ----------
+# Caseworker-facing UI. message_templates are sent to her through Gasha.
+dashboard:
+  title: Gasha — caseworker dashboard
+  switch_lang: አማርኛ
+  logout: Log out
+  back: Back to the queue
+  privacy_strip: Cases are identified by reference only. Everything is kept in memory and lost on restart. Never write names or contact details in notes.
+  severity_label: Severity
+  login:
+    title: Caseworker login
+    username: Name
+    password: Password
+    submit: Log in
+    expired: You were logged out after 30 minutes without activity. Please log in again.
+    note: Accounts are set by the administrator (DASHBOARD_USERS). Log out when you leave this computer.
+  directory:
+    title: Referral directory
+    not_set: not set
+    hint: Only verified numbers are listed (dashboard/directory.yaml).
+  queue:
+    title: Case queue
+    in_progress: In progress
+    open: Open (not closed)
+    all: All
+    any: Any
+    search: Search by reference
+    apply: Apply
+    empty: No cases match.
+    sort_note: Sorted by urgency, then oldest first.
+    auto_refresh: Refreshes every 10 seconds.
+  col:
+    ref: Reference
+    received: Received
+    urgency: Urgency
+    need: Need
+    severity: Highest severity
+    evidence: Evidence
+    contact: Contact method
+    status: Status
+  urgency:
+    immediate: Immediate — in danger now
+    soon: Soon
+    within_24h: Within 24 h
+    this_week: This week
+  need:
+    protection: Protection
+    legal: Legal
+    counselling: Counselling
+    shelter: Shelter
+    medical: Medical
+    other: Other
+  status:
+    new: New
+    accepted: Accepted
+    contacted: Contacted
+    in_progress: Support in progress
+    follow_up: Follow-up
+    closed: Closed
+  contact:
+    gasha: Through Gasha only
+    username: Telegram username
+    phone: Phone call
+  evidence:
+    "yes": Evidence
+    "no": No evidence
+    title: Evidence report
+    not_consented: She did not agree to share her evidence report.
+    download: Download PDF
+    delete: Delete evidence
+    delete_confirm: Delete this evidence report for good?
+    auto_delete: The evidence is deleted automatically 30 days after it was received.
+    gone_deleted: The evidence report was deleted.
+    gone_expired: The evidence report was deleted automatically after 30 days.
+    waiting: She agreed to share it; the report has not arrived yet.
+  case:
+    received: Received
+    contact_title: How to reach her
+    only_window: "Only contact her in this window: {window}"
+    outside_now: It is outside her safe time window now.
+    gasha_only: She chose to be reached through Gasha only. Use "Message her through Gasha" below.
+    reveal: Reveal contact
+    reveal_note: Revealing is recorded in the audit log.
+    reveal_assign_first: Assign the case to yourself first.
+    revealed_note: Shown once for you; it is not kept on this page. Recorded in the audit log.
+    contact_deleted: Contact details were deleted when the case was closed.
+    abuse_title: Abuse reported
+    no_counts: No abuse counts.
+    consent_title: Consent
+    consent_referral: Referral
+    consent_evidence: Share the evidence report
+    work_title: Case work
+    assigned: Assigned to
+    nobody: nobody yet
+    assign_me: Assign to me
+    new_status: Next status
+    note: Short note
+    note_reminder: Do not write names, phone numbers, usernames or addresses.
+    change_status: Change status
+  message:
+    title: Message her through Gasha
+    intro: Safe first contact for every contact method. She receives it in the Gasha chat, in her language header.
+    label: Message
+    confirm_outside: Send anyway, outside her safe window
+    send: Send through Gasha
+  message_templates:
+    hello: Hello, this is a caseworker about your request. Are you safe to talk now?
+    when: When is a good and safe time for us to talk? You can answer here.
+    resources: If you are in danger, call the police on 991. EWLA legal aid is on 7711.
+  flash:
+    status_changed: Status changed.
+    evidence_deleted: The evidence report was deleted.
+    delivered: Delivered to her through Gasha.
+    failed: "Not delivered: the reference has expired, or she cleared the chat (/clear)."
+  errors:
+    unknown_case: No case with this reference.
+    closed: This case is closed.
+    not_assigned: Assign the case to yourself first.
+    bad_status: That status change is not allowed.
+    note_required: Please write a short note.
+    note_too_long: The note is too long (500 characters at most).
+    note_identifying: The note seems to contain a phone number or username. Please remove identifying details.
+    no_contact: There are no contact details for this case.
+    no_evidence: There is no evidence report for this case.
+    no_evidence_consent: She did not consent to share evidence.
+    csrf: The form expired. Please try again.
+    login_failed: Wrong name or password.
+    locked: Too many failed attempts. Try again in 5 minutes.
+    outside_window_confirm: It is outside her safe time window. Tick "Send anyway" to send now.
+    message_empty: Please write a message.
+    message_too_long: The message is too long ({n} characters at most).
+    gasha_offline: Gasha is not connected (dashboard running alone), so messages cannot be delivered.
+  audit:
+    title: Audit log
+    when: When
+    who: Who
+    what: What
+    received: Referral received
+    evidence_received: Evidence report received (encrypted)
+    assigned: Assigned
+    status: Status changed
+    contact_revealed: Contact revealed
+    contact_deleted_closed: Contact details deleted (case closed)
+    evidence_viewed: Evidence viewed
+    evidence_downloaded: Evidence downloaded
+    evidence_deleted: Evidence deleted
+    evidence_expired: Evidence deleted automatically (30 days)
+    message_delivered: Message through Gasha delivered
+    message_failed: Message through Gasha not delivered

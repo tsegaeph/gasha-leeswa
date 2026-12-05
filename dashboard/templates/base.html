@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>{% block title %}{{ t('title') }}{% endblock %}</title>
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body class="lang-{{ lang }}" {% if user %}data-idle-logout="1"{% endif %}>
+<header class="topbar">
+  <a class="brand" href="/">🛡 {{ t('title') }}</a>
+  <nav class="topnav">
+    <a class="lang-toggle" href="/lang/{{ other_lang }}?next={{ (path ~ ('?' ~ query if query else '')) | urlencode }}">{{ t('switch_lang') }}</a>
+    {% if user %}
+    <span class="who">👤 {{ user }}</span>
+    <form method="post" action="/logout" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit" class="btn btn-quiet">{{ t('logout') }}</button>
+    </form>
+    {% endif %}
+  </nav>
+</header>
+{% if user %}<p class="privacy-strip">🔒 {{ t('privacy_strip') }}</p>{% endif %}
+<div class="layout">
+  <main id="main">
+    {% for kind, msg in flash %}
+    <div class="flash flash-{{ kind }}" role="{{ 'alert' if kind == 'error' else 'status' }}">{{ '⚠️' if kind == 'error' else '✅' }} {{ msg }}</div>
+    {% endfor %}
+    {% block main %}{% endblock %}
+  </main>
+  {% if user %}
+  <aside class="directory" aria-labelledby="dir-h">
+    <h2 id="dir-h">📒 {{ t('directory.title') }}</h2>
+    <ul>
+      {% for c in directory %}
+      <li>
+        <span class="dir-name">{{ c.name.get(lang) or c.name.get('en') }}</span>
+        {% if c.phone %}<span class="dir-phone">{{ c.phone }}</span>
+        {% else %}<span class="dir-empty">{{ t('directory.not_set') }}</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="hint">{{ t('directory.hint') }}</p>
+  </aside>
+  {% endif %}
+</div>
+</body>
+</html>

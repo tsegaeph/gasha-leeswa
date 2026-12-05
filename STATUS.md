@@ -347,6 +347,47 @@
     handoff code, dashboard down + retry, upload fails, caseworker delivery);
     681 tests total. A timing-sensitive Zebegna batch test got a longer wait.
 
+- **M8 (Dec 5)** — caseworker dashboard + contact consent + network retry:
+  - Gasha contact consent (`gasha/support.py`, replaces "Telegram message /
+    callback"): 💬 Through Gasha only (default, nothing shared) / 👤 share
+    my Telegram username (none → said kindly, the other two offered) / 📞
+    call me: "Is this phone safe? Does anyone else check or answer it?" (no →
+    recommends Gasha, she can insist) → [📱 Share my number]
+    (request_contact) or typed; Ethiopian numbers only (09/07 + 8 digits,
+    +2519/+2517…, spaces/dashes ok, stored as +251…); her message with the
+    number is deleted at once and the keyboard removed (/clear removes it
+    too). Consent 1 now lists exactly what is shared (need, urgency, counts,
+    "your phone number 09••••••23", window). ✖️ Stop everywhere.
+  - Referral: new optional `contact` {method gasha|username|phone, value};
+    phone → `safe_contact.method` "callback". `shared/contact.py`
+    (validate, mask, PII check); `shared/referral_schema.py` rejects phone
+    numbers / @usernames in every other field (keys included). Contact never
+    in the PDF or logs (the mock prints it masked). Every POST carries
+    `Authorization: Bearer <DASHBOARD_API_TOKEN>`.
+  - `dashboard/` (FastAPI + Jinja2, plain CSS/JS, local fonts, no CDN,
+    FastAPI telemetry off): runs inside `run_all` on port 8001 (uvicorn in
+    the same loop) or alone (`python -m dashboard`). Same API as the mock +
+    token; login (DASHBOARD_USERS, scrypt-hashed at startup, 5 failures →
+    5-min lock), HttpOnly + SameSite=Strict session cookie, 30-min idle
+    logout (the 10 s refresh does not count), CSRF on every form, strict
+    CSP. Memory only; contact + evidence Fernet-encrypted; contact masked
+    until the assigned caseworker reveals it (audit), deleted on Closed;
+    evidence view/download/delete (audit), auto-deleted after 30 days.
+    Queue (urgency then oldest, filters, ref search, counts, 10 s refresh,
+    new-case highlight), case page (window prominent, bars, consent,
+    inline PDF, assign, status workflow with notes checked for phone
+    numbers/usernames, audit log), "Message her through Gasha" (templates
+    am/en, out-of-window confirmation, delivered/failed), referral
+    directory (`dashboard/directory.yaml`; health/shelter empty).
+    Bilingual (content/*.yaml `dashboard:`). DASHBOARD_DEMO=1 seeds 3
+    fictional cases.
+  - `run_all`: Telegram unreachable at startup → "No connection to
+    Telegram, retrying in 10 s..." until it connects; the dashboard keeps
+    running; Ctrl+C stops everything; a failed dashboard bind is logged,
+    not fatal.
+  - Tests: `test_contact_consent.py`, `test_dashboard.py`,
+    `test_run_all.py`; 800 tests total.
+
 Re-run: `python -m training.load_public && python -m training.train &&
 python -m training.train_gbv && python -m training.evaluate` (or only
 `python -m training.train_gbv && python -m training.evaluate_gbv` for the GBV part).
@@ -426,10 +467,15 @@ Roadmap: Afaan Oromoo and Tigrinya.
   twice; it carries the same `ref` (the mock ignores the repeat).
   `evidence_shared: true` means she consented; whether the PDF actually
   arrived is the dashboard's evidence endpoint (the mock's "evidence" field).
-- Caseworker replies: `deliver_caseworker_message` exists but nothing calls
-  it yet (no HTTP endpoint into Gasha). Refs, like sessions, are memory only:
-  a restart forgets them. "Callback" relies on the caseworker writing
-  through Gasha first; her number is never in the request.
+- Caseworker replies: the dashboard calls `deliver_caseworker_message`
+  in-process (run_all only; `python -m dashboard` alone cannot deliver).
+  Refs, cases, accounts and sessions are memory only: a restart forgets
+  them. Demo cases have no Gasha route, so messages to them fail (expected).
+- Dashboard: binds 127.0.0.1 only (a phone needs the laptop's browser or a
+  tunnel); no HTTPS (Secure cookie only behind https); one session store per
+  process; the referral `contact` field and dashboard am text need partner /
+  native-speaker review. Inline PDF view depends on the browser's PDF viewer
+  (download always works).
 - Forwarded text now stays in Gasha's memory for the session (evidence
   report). The 30-min expiry drops it; the chat messages stay until /clear.
 - Evidence PDF: emoji become bracketed words; scripts other than Ge'ez/Latin

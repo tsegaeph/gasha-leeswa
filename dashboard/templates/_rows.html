@@ -1,0 +1,15 @@
+{% import "_badges.html" as b %}
+{% for c in cases %}
+<tr data-ref="{{ c.ref }}" class="urg-row-{{ c.urgency }}">
+  <td data-label="{{ t('col.ref') }}"><a class="ref" href="/cases/{{ c.ref }}">{{ c.ref }}</a></td>
+  <td data-label="{{ t('col.received') }}">{{ fmt_time(c.received_at) }}</td>
+  <td data-label="{{ t('col.urgency') }}">{{ b.urgency(t, c.urgency) }}</td>
+  <td data-label="{{ t('col.need') }}"><span class="badge need">{{ t('need.' ~ c.need) }}</span></td>
+  <td data-label="{{ t('col.severity') }}">{{ b.severity(bt, t, c.severity) }}</td>
+  <td data-label="{{ t('col.evidence') }}">{{ b.evidence(t, c) }}</td>
+  <td data-label="{{ t('col.contact') }}">{{ b.contact(t, c.contact_method) }}</td>
+  <td data-label="{{ t('col.status') }}">{{ b.status(t, c.status) }}{% if c.assigned_to %} <span class="assignee">👤 {{ c.assigned_to }}</span>{% endif %}</td>
+</tr>
+{% else %}
+<tr class="empty"><td colspan="8">{{ t('queue.empty') }}</td></tr>
+{% endfor %}

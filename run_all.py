@@ -1,23 +1,36 @@
-"""Run Gasha and Zebegna in one process: .venv/bin/python -m run_all
+"""Run Gasha, Zebegna and the caseworker dashboard in one process:
+.venv/bin/python -m run_all
 
 Both bots are python-telegram-bot Applications (built with the shared builder
 in shared/botutil.py) polling in the same asyncio event loop, so they share
-the in-memory handoff store (shared/handoff.py). `python -m gasha.main` and
-`python -m zebegna.main` still run each bot on its own.
+the in-memory handoff store (shared/handoff.py). The dashboard (FastAPI,
+uvicorn) runs in the same loop on DASHBOARD_URL's port (8001), so "Message
+her through Gasha" calls gasha.main.deliver_caseworker_message directly.
+
+No connection to Telegram at startup (NetworkError): "No connection to
+Telegram, retrying in 10 s..." until it connects; the dashboard keeps
+running meanwhile. Ctrl+C stops everything.
+
+`python -m gasha.main`, `python -m zebegna.main` and `python -m dashboard`
+still run each part on its own.
 """
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import functools
 import logging
 import signal
 
 from gasha import main as gasha_main
-from shared.botutil import require_secret, require_token
+from shared.botutil import is_network_error, require_secret, require_token
 from shared.handoff import HandoffStore, default_store
 from zebegna import main as zebegna_main
 
 log = logging.getLogger("run_all")
+
+RETRY_DELAY = 10.0  # seconds between attempts to reach Telegram at startup
 
 
 def build_apps(gasha_token: str, zebegna_token: str, secret: str, fernet_key: bytes | None,
@@ -30,19 +43,88 @@ def build_apps(gasha_token: str, zebegna_token: str, secret: str, fernet_key: by
     ]
 
 
-async def run(apps, stop: asyncio.Event) -> None:
-    """Start every app, poll until `stop` is set, then stop them all.
-    (run_polling() would own the loop, so each app is driven by hand, calling
-    its post_init / post_shutdown hooks the way run_polling does.)"""
-    started = []
+def build_dashboard_server(gasha_app, host: str = "127.0.0.1", port: int | None = None):
+    """A uvicorn server for the dashboard that delivers caseworker messages
+    through `gasha_app`. Signals are left to run_all (Ctrl+C stops all)."""
+    import uvicorn
+
+    from dashboard.app import create_app, port_from_url, settings_from_env, startup_warnings
+    from gasha.referral import dashboard_url
+
+    settings = settings_from_env()
+    for w in startup_warnings(settings):
+        print("⚠️ ", w)
+    deliver = functools.partial(gasha_main.deliver_caseworker_message, gasha_app)
+    config = uvicorn.Config(create_app(settings, deliver=deliver), host=host,
+                            port=port or port_from_url(dashboard_url()),
+                            log_level="warning", access_log=False, lifespan="on")
+
+    class Server(uvicorn.Server):
+        @contextlib.contextmanager
+        def capture_signals(self):  # run_all owns SIGINT / SIGTERM
+            yield
+
+    return Server(config)
+
+
+async def serve_dashboard(server) -> None:
+    """server.serve(), but a failed start (port in use) is logged, not fatal:
+    the bots keep running."""
     try:
-        for app, allowed in apps:
+        await server.serve()
+    except SystemExit:  # uvicorn exits when it cannot bind
+        log.error("dashboard could not start (is port %s in use?)", server.config.port)
+
+
+async def _wait(stop: asyncio.Event, seconds: float) -> bool:
+    """Sleep up to `seconds`; True if `stop` was set meanwhile."""
+    try:
+        await asyncio.wait_for(stop.wait(), timeout=seconds)
+        return True
+    except asyncio.TimeoutError:
+        return False
+
+
+async def start_app(app, allowed, stop: asyncio.Event, retry_delay: float | None = None) -> bool:
+    """initialize + post_init + start polling, retrying every `retry_delay`
+    seconds while Telegram is unreachable. False if stopped first."""
+    delay = RETRY_DELAY if retry_delay is None else retry_delay
+    while not stop.is_set():
+        hooked = False
+        try:
             await app.initialize()
             if app.post_init:
                 await app.post_init(app)
+                hooked = True
             await app.updater.start_polling(allowed_updates=allowed)
             await app.start()
-            started.append(app)
+            return True
+        except Exception as e:  # noqa: BLE001 - re-raised unless it is a network error
+            if not is_network_error(e):
+                raise
+            log.warning("No connection to Telegram, retrying in %.0f s...", delay)
+            with contextlib.suppress(Exception):
+                if hooked and app.post_shutdown:  # e.g. cancel the sweeper post_init started
+                    await app.post_shutdown(app)
+                await app.shutdown()  # close half-open HTTP clients before the next try
+        if await _wait(stop, delay):
+            break
+    return False
+
+
+async def run(apps, stop: asyncio.Event, dashboard=None, retry_delay: float | None = None) -> None:
+    """Start the dashboard (if any) and every app, poll until `stop` is set,
+    then stop them all. (run_polling() would own the loop, so each app is
+    driven by hand, calling its post_init / post_shutdown hooks the way
+    run_polling does.)"""
+    dash_task = asyncio.create_task(serve_dashboard(dashboard)) if dashboard is not None else None
+    started = []
+    try:
+        for app, allowed in apps:
+            if await start_app(app, allowed, stop, retry_delay):
+                started.append(app)
+            else:
+                break
         await stop.wait()
     finally:
         for app in reversed(started):
@@ -56,9 +138,13 @@ async def run(apps, stop: asyncio.Event) -> None:
             await app.shutdown()
             if app.post_shutdown:
                 await app.post_shutdown(app)
+        if dash_task is not None:
+            dashboard.should_exit = True
+            with contextlib.suppress(asyncio.CancelledError):
+                await dash_task
 
 
-async def _main(apps) -> None:
+async def _main(apps, dashboard=None) -> None:
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
@@ -66,7 +152,7 @@ async def _main(apps) -> None:
             loop.add_signal_handler(sig, stop.set)
         except NotImplementedError:  # Windows
             pass
-    await run(apps, stop)
+    await run(apps, stop, dashboard)
 
 
 def main() -> None:
@@ -75,8 +161,10 @@ def main() -> None:
     zebegna_token = require_token("ZEBEGNA_TOKEN", "Zebegna")
     secret = require_secret()
     apps = build_apps(gasha_token, zebegna_token, secret, zebegna_main.fernet_key_from_env())
-    print("Gasha + Zebegna running in one process (long polling). Press Ctrl+C to stop.")
-    asyncio.run(_main(apps))
+    dashboard = build_dashboard_server(apps[0][0])
+    print("Gasha + Zebegna running in one process (long polling); caseworker dashboard on "
+          f"http://{dashboard.config.host}:{dashboard.config.port}. Press Ctrl+C to stop.", flush=True)
+    asyncio.run(_main(apps, dashboard))
 
 
 if __name__ == "__main__":

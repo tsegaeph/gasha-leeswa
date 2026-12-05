@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% import "_badges.html" as b %}
+{% block title %}{{ case.ref }} · {{ t('title') }}{% endblock %}
+{% block main %}
+<p><a href="/">← {{ t('back') }}</a></p>
+<header class="case-head">
+  <h1 class="ref">{{ case.ref }}</h1>
+  <div class="badges">{{ b.urgency(t, case.urgency) }} {{ b.status(t, case.status) }} {{ b.severity(bt, t, case.severity) }}</div>
+  <p class="meta">{{ t('case.received') }}: {{ fmt_time(case.received_at) }} · {{ t('col.need') }}: <strong>{{ t('need.' ~ case.need) }}</strong></p>
+</header>
+
+<div class="grid">
+<section class="card contact-card {{ 'outside' if not in_window }}" aria-labelledby="contact-h">
+  <h2 id="contact-h">{{ t('case.contact_title') }}</h2>
+  <p class="window">🕒 {{ t('case.only_window', window=case.window) }}</p>
+  {% if not in_window %}<p class="warn" role="alert">⚠️ {{ t('case.outside_now') }}</p>{% endif %}
+  <p>{{ b.contact(t, case.contact_method) }}</p>
+  {% if case.contact_method == 'gasha' %}
+    <p class="hint">{{ t('case.gasha_only') }}</p>
+  {% elif case.has_contact %}
+    {% if revealed %}
+      <p class="revealed">🔓 <strong class="mono">{{ revealed }}</strong></p>
+      <p class="hint">{{ t('case.revealed_note') }}</p>
+    {% else %}
+      <p class="mono masked">{{ case.contact_masked }}</p>
+      {% if mine %}
+      <form method="post" action="/cases/{{ case.ref }}/reveal">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="btn" type="submit">🔓 {{ t('case.reveal') }}</button>
+      </form>
+      <p class="hint">{{ t('case.reveal_note') }}</p>
+      {% else %}<p class="hint">{{ t('case.reveal_assign_first') }}</p>{% endif %}
+    {% endif %}
+  {% else %}
+    <p class="hint">🗑 {{ t('case.contact_deleted') }}</p>
+  {% endif %}
+</section>
+
+<section class="card" aria-labelledby="abuse-h">
+  <h2 id="abuse-h">{{ t('case.abuse_title') }}</h2>
+  <ul class="bars">
+    {% for ty in GBV_TYPES if case.abuse.get(ty) %}
+    {% set pct = ((case.abuse[ty] / max_count) * 20) | round | int * 5 %}
+    <li><span class="bar-label">{{ bt('types.' ~ ty ~ '.name') }}</span>
+        <span class="bar-track"><span class="bar w{{ pct }}"></span></span>
+        <span class="bar-n">{{ case.abuse[ty] }}</span></li>
+    {% else %}<li class="hint">{{ t('case.no_counts') }}</li>{% endfor %}
+  </ul>
+  <p>{{ b.severity(bt, t, case.severity) }}</p>
+  <h3>{{ t('case.consent_title') }}</h3>
+  <ul class="flags">
+    <li>{{ '✅' if case.consent_referral else '✖️' }} {{ t('case.consent_referral') }}</li>
+    <li>{{ '✅' if case.consent_evidence else '✖️' }} {{ t('case.consent_evidence') }}</li>
+  </ul>
+</section>
+</div>
+
+<section class="card" aria-labelledby="work-h">
+  <h2 id="work-h">{{ t('case.work_title') }}</h2>
+  <p>{{ t('case.assigned') }}: <strong>{{ case.assigned_to or t('case.nobody') }}</strong></p>
+  {% if case.is_open and not mine %}
+  <form method="post" action="/cases/{{ case.ref }}/assign" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="btn btn-primary" type="submit">{{ t('case.assign_me') }}</button>
+  </form>
+  {% endif %}
+  <ol class="steps">
+    {% for s in STATUSES %}<li class="{{ 'done' if loop.index0 < STATUSES.index(case.status) else 'current' if s == case.status }}">{{ t('status.' ~ s) }}</li>{% endfor %}
+  </ol>
+  {% if mine and case.next_statuses() %}
+  <form method="post" action="/cases/{{ case.ref }}/status" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ t('case.new_status') }}
+      <select name="status">{% for s in case.next_statuses() %}<option value="{{ s }}">{{ t('status.' ~ s) }}</option>{% endfor %}</select></label>
+    <label>{{ t('case.note') }}<textarea name="note" required maxlength="500" rows="2"></textarea></label>
+    <p class="hint">⚠️ {{ t('case.note_reminder') }}</p>
+    <button class="btn btn-primary" type="submit">{{ t('case.change_status') }}</button>
+  </form>
+  {% endif %}
+</section>
+
+<section class="card" aria-labelledby="msg-h">
+  <h2 id="msg-h">💬 {{ t('message.title') }}</h2>
+  <p class="hint">{{ t('message.intro') }}</p>
+  {% if not gasha_connected %}<p class="warn">⚠️ {{ t('errors.gasha_offline') }}</p>{% endif %}
+  {% if mine and case.is_open %}
+  <div class="templates">
+    {% for tpl in templates %}
+      <button type="button" class="btn btn-quiet tpl" data-text="{{ tpl.am }}">አማ · {{ tpl.am[:40] }}…</button>
+      <button type="button" class="btn btn-quiet tpl" data-text="{{ tpl.en }}">EN · {{ tpl.en[:40] }}…</button>
+    {% endfor %}
+  </div>
+  <form method="post" action="/cases/{{ case.ref }}/message" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ t('message.label') }}<textarea id="msg-text" name="text" required maxlength="1000" rows="4"></textarea></label>
+    {% if not in_window %}
+    <p class="warn" role="alert">⚠️ {{ t('case.outside_now') }}</p>
+    <label class="check"><input type="checkbox" name="confirm_outside" value="1"> {{ t('message.confirm_outside') }}</label>
+    {% endif %}
+    <button class="btn btn-primary" type="submit">{{ t('message.send') }}</button>
+  </form>
+  {% elif case.is_open %}<p class="hint">{{ t('case.reveal_assign_first') }}</p>{% endif %}
+</section>
+
+<section class="card" aria-labelledby="ev-h">
+  <h2 id="ev-h">📄 {{ t('evidence.title') }}</h2>
+  {% if not case.consent_evidence %}
+    <p class="hint">{{ t('evidence.not_consented') }}</p>
+  {% elif case.has_evidence %}
+    <p><a class="btn" href="/cases/{{ case.ref }}/evidence?download=1">⬇️ {{ t('evidence.download') }}</a></p>
+    <iframe class="pdf" src="/cases/{{ case.ref }}/evidence" title="{{ t('evidence.title') }}"></iframe>
+    <form method="post" action="/cases/{{ case.ref }}/evidence/delete" class="inline" data-confirm="{{ t('evidence.delete_confirm') }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="btn btn-danger" type="submit">🗑 {{ t('evidence.delete') }}</button>
+    </form>
+    <p class="hint">{{ t('evidence.auto_delete') }}</p>
+  {% elif case.evidence_gone %}
+    <p class="hint">🗑 {{ t('evidence.gone_' ~ case.evidence_gone) }}</p>
+  {% else %}
+    <p class="hint">{{ t('evidence.waiting') }}</p>
+  {% endif %}
+</section>
+
+<section class="card" aria-labelledby="audit-h">
+  <h2 id="audit-h">🧾 {{ t('audit.title') }}</h2>
+  <table class="audit">
+    <thead><tr><th>{{ t('audit.when') }}</th><th>{{ t('audit.who') }}</th><th>{{ t('audit.what') }}</th></tr></thead>
+    <tbody>
+    {% for e in case.audit | reverse %}
+      <tr><td>{{ fmt_time(e.at) }}</td><td>{{ e.who }}</td><td>{{ t('audit.' ~ e.action) }}{% if e.detail %} — {{ e.detail }}{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

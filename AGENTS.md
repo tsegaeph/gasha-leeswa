@@ -9,7 +9,7 @@ Two Telegram bots on one shared engine, for Ethiopian women facing online abuse 
 1. **Engine** — `engine.classify(text)` understands Amharic (Ge'ez script, `am`), Amharic written in Latin letters (`am_latn`), and English (`en`) — these three only. Afaan Oromoo and Tigrinya are on the roadmap, not in scope. It labels abuse type and severity and explains why, fully offline.
 2. **Gasha** (private bot for the woman) — disguised as a recipe bot ("Ye-Bet Migib"). Language first: a new user picks አማርኛ / English before anything else, and every screen follows her choice (memory only). A secret word (`SECRET_WORD` may list several, comma-separated; compared after `engine.normalize.fold_word`) opens the real menu: welcome, then "Before you start". She forwards abusive messages; the bot replies with a **summary only** (never repeats the abuse), safety guidance by abuse type, an evidence PDF (only with consent), support contacts (EWLA 7711, police 991), a silent one-tap check-in, a consented referral to a caseworker dashboard, and /exit to wipe the session.
 3. **Zebegna** (group moderation bot) — added to a Telegram group as admin. Runs `classify()` on every message. Clear, serious cases are removed at once and admins are alerted privately with Restore / Keep removed buttons; unsure cases stay in the group and admins get Remove / Keep buttons. Alerts show the message text (trigger words in bold); as soon as one admin decides, every admin's copy is edited so only the decision remains, and the text is hidden after 24 h without a decision. It keeps encrypted evidence in memory and offers a "Send support" one-time link that opens Gasha. `/report` is private (the command is deleted at once).
-4. **Caseworker dashboard** — built separately by the partner team (Next.js + Express). We only send it a JSON request (contract below). We provide a mock server for testing.
+4. **Caseworker dashboard** — `dashboard/` (FastAPI + Jinja2, plain CSS/JS, no CDN, memory only), run inside `run_all` on port 8001 so it can message her through Gasha. Gasha sends it a JSON request (contract below) with `Authorization: Bearer <DASHBOARD_API_TOKEN>`. Caseworkers log in (DASHBOARD_USERS); contact details and evidence are Fernet-encrypted, contact masked until the assigned caseworker reveals it (audit-logged) and deleted when the case is closed; evidence auto-deleted after 30 days. The mock server (`mock_dashboard/`) stays for tests.
 
 ## Hard rules
 
@@ -30,6 +30,7 @@ Two Telegram bots on one shared engine, for Ethiopian women facing online abuse 
 - `scikit-learn`, `joblib`, `pandas`, `datasets` (Hugging Face)
 - `reportlab` + Noto Sans Ethiopic (Ge'ez) and Noto Sans (Latin; the Ethiopic font has none) in `assets/fonts/`, SIL OFL 1.1
 - `pyyaml`, `python-dotenv`, `httpx`, `cryptography`, `pytest`
+- Dashboard: `fastapi`, `uvicorn`, `jinja2`, `python-multipart` (no JS framework, no CDN)
 
 ## Privacy notes for extra features
 
@@ -58,7 +59,9 @@ gasha-leeswa/
   training/        # load_public.py, generate_gbv.py, train.py, evaluate.py
   data/            # raw/ (gitignored), processed/, gbv/ (synthetic test set)
   models/          # abuse.joblib, RESULTS.md
-  mock_dashboard/  # server.py: accepts and prints referral JSON
+  dashboard/       # app.py (FastAPI), store.py (cases, encryption, audit), auth.py, demo.py,
+                   # directory.yaml, templates/, static/; python -m dashboard runs it alone
+  mock_dashboard/  # server.py: accepts and prints referral JSON (tests)
   assets/fonts/    # NotoSansEthiopic-{Regular,Bold}.ttf, NotoSans-{Regular,Bold}.ttf, OFL-*.txt
   tests/
 ```
@@ -114,20 +117,32 @@ POST {DASHBOARD_URL}/api/requests
  "safe_contact":{"method":"telegram_message","window":"08:00-12:00"},
  "abuse_summary":{"threat":3,"doxxing":1,"severity":"high"},
  "evidence_shared":true,"consent":{"referral":true,"evidence":true},
- "created_at":"2026-12-05T11:20:00+03:00"}
+ "created_at":"2026-12-05T11:20:00+03:00",
+ "contact":{"method":"phone","value":"+251911000123"}}
 ```
 
 - `ref`: `GSH-` + 8 random uppercase letters/digits; shown to her. A retry
   re-sends the same `ref` (treat it as one request).
 - `need`: protection | medical | counselling | legal (also accepted: shelter, other).
 - `urgency`: `immediate` (she said she is in danger now) | `soon`.
-- `safe_contact.method`: `telegram_message` | `callback` (the caseworker
-  writes through Gasha first to arrange a call; no phone number is ever
-  sent). `window`: morning `08:00-12:00`, afternoon `12:00-17:00`,
-  evening `17:00-20:00`.
+- `safe_contact.method`: `telegram_message` (through Gasha or to her
+  username) | `callback` (she asked for a phone call). `window`: morning
+  `08:00-12:00`, afternoon `12:00-17:00`, evening `17:00-20:00`.
+- `contact` (optional; Gasha always sends it): how she agreed to be reached,
+  chosen in the check-in. `{"method":"gasha"}` (default: the caseworker
+  writes through Gasha, nothing about her is shared) |
+  `{"method":"username","value":"@name"}` | `{"method":"phone","value":"+2519XXXXXXXX"}`
+  (Ethiopian mobile, +2519/+2517, normalised; then `safe_contact.method` must
+  be `callback`). Asked only after "Is this phone safe?"; consent 1 shows it
+  masked (09••••••67, @ha•••). `contact.value` is the ONLY place for contact
+  details: never in the PDF, never in logs.
 - `abuse_summary`: counts by GBV type over the session (model-only flags not
-  counted) and the highest severity. No names, phone numbers or message text;
-  unknown fields are rejected (`shared/referral_schema.py`).
+  counted) and the highest severity. No names or message text; unknown
+  fields are rejected, and phone numbers / @usernames anywhere except
+  `contact.value` are rejected (`shared/referral_schema.py`,
+  `shared/contact.py`).
+- Every API call carries `Authorization: Bearer <DASHBOARD_API_TOKEN>`
+  (401 without it; not retried).
 - `evidence_shared` / `consent.evidence`: her second consent ("Also share
   your evidence report?"). Only then, after the request is accepted:
 
@@ -143,9 +158,9 @@ referral still counts and she is told. The PDF is built in memory and dropped.
 Caseworker replies: Gasha keeps ref -> her chat id and language in memory
 (7 days; /clear removes it). `gasha.main.deliver_caseworker_message(app, ref,
 text)` sends "💬 Message about your request <ref>:" + text in her language and
-returns False for an unknown/expired ref. The dashboard's HTTP call into it is
-not built yet.
+returns False for an unknown/expired ref. The dashboard ("Message her through
+Gasha") calls it in-process when run by `run_all`.
 
 ## Environment
 
-`.env` (never committed): `GASHA_TOKEN`, `ZEBEGNA_TOKEN`, `SECRET_WORD` (one or more words, comma-separated), `DASHBOARD_URL=http://localhost:8001`, `FERNET_KEY`.
+`.env` (never committed): `GASHA_TOKEN`, `ZEBEGNA_TOKEN`, `SECRET_WORD` (one or more words, comma-separated), `DASHBOARD_URL=http://localhost:8001`, `FERNET_KEY`, `DASHBOARD_USERS` (`name:password,name2:password`), `DASHBOARD_API_TOKEN`, `DASHBOARD_DEMO` (`1` = three fictional demo cases).

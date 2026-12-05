@@ -9,6 +9,10 @@ python-dotenv>=1,<2
 httpx>=0.27,<0.29
 cryptography>=51,<52
 pytest>=9,<10
+fastapi>=0.165,<0.166  # caseworker dashboard (telemetry switched off in dashboard/app.py)
+uvicorn>=0.55,<0.56
+jinja2>=3.1,<4
+python-multipart>=0.0.34,<0.1  # evidence upload (multipart/form-data)
 pypdf>=6,<7  # tests only: reads the evidence PDF's text layer
 # Optional, only to run models/transformer/ (afro-xlmr fine-tuned on Kaggle with
 # transformers 4.57.6) on CPU. Verified on 2026-12-04 with these versions: the model

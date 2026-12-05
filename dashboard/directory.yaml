@@ -1,0 +1,16 @@
+# Referral directory shown on every dashboard page.
+# Only add numbers you have verified yourself (call them first).
+# An empty phone is shown as "not set" — never fill it with an unverified number.
+contacts:
+  - id: ewla
+    name: {en: "EWLA — legal aid", am: "ኢሴጠማ (EWLA) — የሕግ ድጋፍ"}
+    phone: "7711"
+  - id: police
+    name: {en: "Police", am: "ፖሊስ"}
+    phone: "991"
+  - id: health
+    name: {en: "Health / medical care", am: "ጤና / ሕክምና"}
+    phone: ""
+  - id: shelter
+    name: {en: "Shelter", am: "መጠለያ"}
+    phone: ""

@@ -1,0 +1,16 @@
+{% macro urgency(t, u) -%}
+<span class="badge urg-{{ u }}">{{ '🔴' if u == 'immediate' else '🟡' if u in ('soon', 'within_24h') else '⚪' }} {{ t('urgency.' ~ u) }}</span>
+{%- endmacro %}
+{% macro severity(bt, t, s) -%}
+<span class="badge sev-{{ s }}">{{ '▲' if s == 'high' else '◆' if s == 'medium' else '●' }} {{ t('severity_label') }}: {{ bt('severity.' ~ s) }}</span>
+{%- endmacro %}
+{% macro status(t, s) -%}
+<span class="badge st-{{ s }}">{{ t('status.' ~ s) }}</span>
+{%- endmacro %}
+{% macro contact(t, m) -%}
+<span class="badge contact">{{ '💬' if m == 'gasha' else '👤' if m == 'username' else '📞' }} {{ t('contact.' ~ m) }}</span>
+{%- endmacro %}
+{% macro evidence(t, c) -%}
+{% if c.has_evidence %}<span class="badge ev-yes">📄 {{ t('evidence.yes') }}</span>
+{% else %}<span class="badge ev-no">{{ t('evidence.no') }}</span>{% endif %}
+{%- endmacro %}
