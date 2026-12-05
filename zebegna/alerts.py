@@ -8,7 +8,7 @@ for the sender, then help:
   removed:                          [↩️ Restore]
   restored:                         (none)
   then [⛔ Ban] ([🔓 Unban] once the sender is banned)
-  then [💜 Help the targeted woman]
+  then [💜 Help the targeted woman] [🚩 Report guidance]
 ⛔ Ban asks first, in a new message: [📢 Ban and announce] [🔕 Ban silently]
 [✖️ Cancel].
 
@@ -36,10 +36,11 @@ from zebegna.moderation import possible_concern
 PREFIX = "zb"
 REMOVE, KEEP, SUPPORT, RESTORE, KEEP_REMOVED = "rm", "keep", "sup", "rs", "kr"
 BAN, UNBAN = "ban", "unban"
+REPORT = "rep"  # 🚩 Report guidance (bots cannot report accounts: steps for the admin)
 BAN_ANNOUNCE, BAN_SILENT, BAN_CANCEL = "bana", "bans", "banc"  # the ⛔ Ban confirmation
 CONFIRM = (BAN_ANNOUNCE, BAN_SILENT, BAN_CANCEL)  # pressed on the confirmation message
 LEVEL, TOGGLE = "lvl", "tog"  # /settings buttons
-ACTIONS = (REMOVE, KEEP, SUPPORT, RESTORE, KEEP_REMOVED, BAN, UNBAN, *CONFIRM)
+ACTIONS = (REMOVE, KEEP, SUPPORT, RESTORE, KEEP_REMOVED, BAN, UNBAN, REPORT, *CONFIRM)
 STATUS_ACTIONS = {  # decisions offered for each review status
     PENDING: (REMOVE, KEEP),
     AUTO_REMOVED: (RESTORE, KEEP_REMOVED),
@@ -49,10 +50,10 @@ STATUS_ACTIONS = {  # decisions offered for each review status
 }
 UNDECIDED = (PENDING, AUTO_REMOVED)  # no admin decision yet: the text may be shown
 _BUTTON = {REMOVE: "remove", KEEP: "keep", SUPPORT: "support", RESTORE: "restore",
-           KEEP_REMOVED: "keep_removed", BAN: "ban", UNBAN: "unban"}
+           KEEP_REMOVED: "keep_removed", BAN: "ban", UNBAN: "unban", REPORT: "report"}
 # Admin actions recorded in the alert: content keys zebegna.event.<key>.
 EVENTS = ("removed", "kept", "kept_removed", "restored", "gone", "support",
-          "banned_announced", "banned_silent", "unbanned")
+          "banned_announced", "banned_silent", "unbanned", "report_guide")
 TOGGLES = ("auto", "note")  # auto-remove serious cases; neutral line after a removal
 BATCH_MAX = 14  # items per batch message (up to 7 buttons each, Telegram allows 100)
 TEXT_MAX_CHARS = 3000  # message text shown at most in one alert (Telegram allows 4096)
@@ -182,7 +183,7 @@ def parse_callback(data: str | None) -> tuple[str, str] | None:
 
 def action_rows(status: str, banned: bool = False) -> list[tuple[str, ...]]:
     """The alert's buttons, row by row: decisions, the sender, help."""
-    rows = [STATUS_ACTIONS.get(status, ()), (UNBAN if banned else BAN,), (SUPPORT,)]
+    rows = [STATUS_ACTIONS.get(status, ()), (UNBAN if banned else BAN,), (SUPPORT, REPORT)]
     return [row for row in rows if row]
 
 
@@ -245,7 +246,7 @@ def batch_text(items: list[BatchItem], group: str | None, lang: str) -> str:
 
 def batch_keyboard(items, lang: str) -> InlineKeyboardMarkup:
     """items: (evidence id, status[, banned]). One row per item, e.g.
-    [🗑 1] [✅ 1] [⛔ 1] [💜 1], or [↩️ 1] [✅ 1] [⛔ 1] [💜 1] for a message
+    [🗑 1] [✅ 1] [⛔ 1] [💜 1] [🚩 1], or [↩️ 1] [✅ 1] ... for a message
     removed automatically."""
     def icon(a: str) -> str:
         return t(f"alert.{_BUTTON[a]}_button", lang).split()[0]

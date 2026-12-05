@@ -162,12 +162,12 @@ def test_keyboard_and_callbacks():
     kb = alerts.alert_keyboard("abc", "en")
     assert len(kb.inline_keyboard) == 3  # decisions / sender / help
     datas = [b.callback_data for row in kb.inline_keyboard for b in row]
-    assert datas == ["zb:rm:abc", "zb:keep:abc", "zb:ban:abc", "zb:sup:abc"]
+    assert datas == ["zb:rm:abc", "zb:keep:abc", "zb:ban:abc", "zb:sup:abc", "zb:rep:abc"]
     kb = alerts.alert_keyboard("abc", "en", AUTO_REMOVED)
     assert [[b.text for b in row] for row in kb.inline_keyboard] == [
-        ["↩️ Restore", "✅ Keep removed"], ["⛔ Ban"], ["💜 Help the targeted woman"]]
+        ["↩️ Restore", "✅ Keep removed"], ["⛔ Ban"], ["💜 Help the targeted woman", "🚩 Report guidance"]]
     datas += [b.callback_data for row in kb.inline_keyboard for b in row]
-    assert datas[4:] == ["zb:rs:abc", "zb:kr:abc", "zb:ban:abc", "zb:sup:abc"]
+    assert datas[5:] == ["zb:rs:abc", "zb:kr:abc", "zb:ban:abc", "zb:sup:abc", "zb:rep:abc"]
     kb = alerts.alert_keyboard("abc", "en", AUTO_REMOVED, banned=True)
     assert [b.text for b in kb.inline_keyboard[1]] == ["🔓 Unban"]
     assert all(len(d.encode()) <= 64 for d in datas)
@@ -210,7 +210,7 @@ def test_unsure_message_alerts_admins_and_stays():
         assert "Test group" in body and "https://t.me/c/1234567890/5" in body
         assert "<b>I will kill you</b> tonight" in body  # the text, trigger words in bold
         assert kw["parse_mode"] == "HTML"
-        assert _actions(kw) == ["rm", "keep", "ban", "sup"]
+        assert _actions(kw) == ["rm", "keep", "ban", "sup", "rep"]
     assert bot.to(GROUP) == []  # nothing posted in the group
     assert bot.deleted == []  # unsure cases are never deleted automatically
 
@@ -256,7 +256,7 @@ def test_serious_message_auto_removed_privately():
         [(body, kw)] = bot.to(admin)
         assert text("zebegna.alert.auto_removed", "en") in body
         assert "https://t.me/c/" not in body and "<b>I will kill you</b>" in body
-        assert _actions(kw) == ["rs", "kr", "ban", "sup"]
+        assert _actions(kw) == ["rs", "kr", "ban", "sup", "rep"]
     assert bot.to(GROUP) == []  # nothing posted in the group by default
 
 
@@ -287,7 +287,7 @@ def test_auto_remove_fallback_alert_only(bot, problem):
     [(body, kw)] = bot.to(ADMIN)
     assert text(f"zebegna.alert.auto_{problem}", "en") in body
     assert "https://t.me/c/1234567890/4" in body
-    assert _actions(kw) == ["rm", "keep", "ban", "sup"]  # admins can still remove by hand
+    assert _actions(kw) == ["rm", "keep", "ban", "sup", "rep"]  # admins can still remove by hand
     assert bot.to(GROUP) == []
 
 
@@ -310,7 +310,7 @@ def test_auto_remove_toggle_off_alerts_only():
     assert g.auto_remove(GROUP) is True  # default ON
     assert g.toggle(GROUP, "auto") is False
     assert run(g.flag(bot, msg(4), result())) == zb.ALERTED
-    assert bot.deleted == [] and _actions(bot.to(ADMIN)[0][1]) == ["rm", "keep", "ban", "sup"]
+    assert bot.deleted == [] and _actions(bot.to(ADMIN)[0][1]) == ["rm", "keep", "ban", "sup", "rep"]
     assert text("zebegna.alert.auto_removed", "en") not in bot.to(ADMIN)[0][0]
     assert g.toggle(GROUP, "auto") is True
     assert g.auto_remove(-100999) is True  # per group
@@ -419,8 +419,8 @@ def test_auto_removed_in_batch_get_restore_buttons():
     run(go())
     body, kw = bot.to(ADMIN)[-1]
     rows = kw["reply_markup"].inline_keyboard
-    assert [b.callback_data.split(":")[1] for b in rows[0]] == ["rs", "kr", "ban", "sup"]
-    assert [b.callback_data.split(":")[1] for b in rows[1]] == ["rm", "keep", "ban", "sup"]
+    assert [b.callback_data.split(":")[1] for b in rows[0]] == ["rs", "kr", "ban", "sup", "rep"]
+    assert [b.callback_data.split(":")[1] for b in rows[1]] == ["rm", "keep", "ban", "sup", "rep"]
     assert "removed automatically" in body.splitlines()[2]
     assert "https://t.me/c/1234567890/6" not in body and "https://t.me/c/1234567890/7" in body
 
@@ -499,7 +499,7 @@ def test_more_than_five_per_minute_are_batched():
     body, kw = alerts_[-1]
     assert "3 more messages" in body
     rows = kw["reply_markup"].inline_keyboard
-    assert len(rows) == 3 and all(len(r) == 4 for r in rows)
+    assert len(rows) == 3 and all(len(r) == 5 for r in rows)
     assert len(g.evidence) == 8 and g.batches == {} and g.batch_tasks == {}
 
 

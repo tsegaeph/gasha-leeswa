@@ -462,7 +462,7 @@ def test_restore_and_keep_removed_hide_text():
         for _, _, body, kw in bot.edits:
             assert "kill" not in body and ev(event) in body
         actions = [b.callback_data.split(":")[1] for row in kw["reply_markup"].inline_keyboard for b in row]
-        assert actions == (["ban", "sup"] if event == "restored" else ["rs", "ban", "sup"])
+        assert actions == (["ban", "sup", "rep"] if event == "restored" else ["rs", "ban", "sup", "rep"])
 
 
 def test_support_is_recorded_but_keeps_text():
@@ -578,8 +578,8 @@ def test_batch_shows_texts_and_hides_only_the_decided_one():
     assert "you stupid girl" not in edited and "or else" in edited  # only item 1 hidden
     assert edited.count("<blockquote>") == 1
     rows = batch_edits[-1][3]["reply_markup"].inline_keyboard
-    assert [b.callback_data.split(":")[1] for b in rows[0]] == ["rs", "ban", "sup"]
-    assert [b.callback_data.split(":")[1] for b in rows[1]] == ["rm", "keep", "ban", "sup"]
+    assert [b.callback_data.split(":")[1] for b in rows[0]] == ["rs", "ban", "sup", "rep"]
+    assert [b.callback_data.split(":")[1] for b in rows[1]] == ["rm", "keep", "ban", "sup", "rep"]
 
 
 def test_edit_failure_is_tolerated():

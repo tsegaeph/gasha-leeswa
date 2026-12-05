@@ -479,6 +479,7 @@ zebegna:
     keep_removed_button: ✅ Keep removed
     ban_button: ⛔ Ban
     unban_button: 🔓 Unban
+    report_button: 🚩 Report guidance
     text: "💬 Message (trigger words in bold):"
     cut: "… (shortened)"
     privacy: "🔒 The text disappears from this alert, for every admin, as soon as one admin decides."
@@ -493,6 +494,7 @@ zebegna:
     banned_announced: "⛔ Banned and announced by {name} · {time}"
     banned_silent: "⛔ Banned silently by {name} · {time}"
     unbanned: "🔓 Unbanned by {name} · {time}"
+    report_guide: "🚩 Report steps sent to {name} · {time}"
   ban:   # ⛔ Ban on an alert ({user}: @username, else first name)
     confirm: "Remove {user} from {group} and block them from rejoining?"
     announce_button: 📢 Ban and announce
@@ -515,6 +517,25 @@ zebegna:
     # Posted in the group (Amharic, then English). Neutral: never quotes or
     # describes the message, never mentions or hints at who was targeted.
     announcement: ⛔ {user} has been removed from this group for gender-based abuse, which breaks our rules. This group does not tolerate harassment, threats or abuse of women. If you were affected, you can get help privately.
+  report:   # 🚩 Report guidance, sent privately to the admin. Bots cannot report
+            # accounts (no Bot API method): never say an account "was reported".
+    intro: 🚩 How to report this account to Telegram
+    note: Zebegna can't report accounts for you — Telegram gives bots no way to do that. Only a person can, in the Telegram app.
+    in_group: ⚠️ This message is still in the group. Report it in the app before removing it — it can't be reported after deletion. Long-press the message → Report.
+    steps: |-
+      1. Open the group and tap the sender's name to open their profile.
+      2. Tap ⋮ or ⋯ (top right) → Report.
+      3. Pick the reason that fits best (for example Violence, or Other) and add a short note — you can paste the summary below.
+      Menus can differ between app versions and phones.
+    summary_header: "📋 Summary to copy (no message text, nothing about the woman):"
+    summary: |-
+      Abuse type: {types}
+      Severity: {severity}
+      Time: {time} (Ethiopia time)
+      Group: {group}
+      Sender: {user}
+      Sender user ID: {user_id}
+    help_her: "Serious case: the woman who was targeted can get help privately. Press 💜 Help the targeted woman and send her the link (police 991, EWLA 7711)."
   batch:
     header: "⚠️ Zebegna — {n} more messages flagged in {group} within a minute:"
     line: "{i}. {types} · {severity} · {confidence}{possible}"

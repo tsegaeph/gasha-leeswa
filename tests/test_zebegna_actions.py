@@ -2,6 +2,7 @@
 silently, cancel, 🔓 Unban). Telegram is replaced by a fake bot. Synthetic
 data only: "Hana" and "Ex" are fictional test accounts."""
 
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -55,11 +56,11 @@ class ModBot(FakeBot):
         return [body for c, body, _ in self.sent if c == GROUP]
 
 
-def setup(case=UNSURE, body=THREAT, sender_username="sender_x", first_name=None, **kw):
+def setup(case=UNSURE, body=THREAT, sender_username="sender_x", first_name=None, date=None, **kw):
     """A flagged message from SENDER; returns (guard, bot, evidence id)."""
     g = guard(clock=Clock())
     bot = ModBot(admins=(ADMIN, ADMIN2), started=(ADMIN, ADMIN2), **kw)
-    m = msg(5, body=body, sender_username=sender_username)
+    m = msg(5, body=body, sender_username=sender_username, date=date)
     m.from_user.first_name = first_name
     run(g.flag(bot, m, case))
     return g, bot, g.evidence.find(GROUP, 5)
@@ -183,7 +184,7 @@ def test_ban_and_announce_message_still_in_group():
     for _, _, body, kw in bot.edits:
         assert "⛔ Banned and announced by @boss · 16:46" in body
         assert "kill" not in body and "<blockquote>" not in body
-        assert actions(kw["reply_markup"]) == ["rs", "unban", "sup"]
+        assert actions(kw["reply_markup"]) == ["rs", "unban", "sup", "rep"]
 
 
 def test_ban_silently_after_auto_removal():
@@ -282,7 +283,7 @@ def test_unban_after_mistake():
     assert bot.unbans == [(GROUP, SENDER, True)] and SENDER not in bot.banned
     _, _, body, kw = bot.edits[-1]
     assert ev("banned_silent") in body and ev("unbanned", name="@boss2") in body
-    assert actions(kw["reply_markup"]) == ["rs", "ban", "sup"]  # ⛔ Ban is back
+    assert actions(kw["reply_markup"]) == ["rs", "ban", "sup", "rep"]  # ⛔ Ban is back
     assert "kill" not in body  # still decided: the text stays hidden
     assert g.evidence.meta(eid).status == REMOVED  # the message stays removed
 
@@ -319,4 +320,97 @@ def test_batch_rows_have_ban_and_fit_telegram_limits():
     kb = alerts.batch_keyboard([(str(i), PENDING) for i in range(alerts.BATCH_MAX)], "en")
     assert sum(len(r) for r in kb.inline_keyboard) <= 100
     assert all(len(r) <= 8 for r in kb.inline_keyboard)
-    assert [b.text for b in kb.inline_keyboard[0]] == ["🗑 1", "✅ 1", "⛔ 1", "💜 1"]
+    assert [b.text for b in kb.inline_keyboard[0]] == ["🗑 1", "✅ 1", "⛔ 1", "💜 1", "🚩 1"]
+
+
+# =====================================================================
+# 🚩 Report guidance (Part 3)
+# =====================================================================
+
+SENT_AT = datetime(2026, 12, 5, 8, 20, tzinfo=timezone.utc)  # 11:20 in Ethiopia
+
+
+def guidance(case=UNSURE, body=TARGETED, status_action=None, lang="en", **kw):
+    g, bot, eid = setup(case=case, body=body, date=SENT_AT, **kw)
+    g.clock.t = SENT_AT.timestamp() + 60  # so the 48 h delete limit is not hit
+    if status_action:
+        act(g, bot, status_action, eid)
+    return g, bot, eid, run(g.on_action(bot, boss(), alerts.REPORT, eid, lang))
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_report_guidance_parts(lang):
+    g, bot, eid, reply = guidance(lang=lang)
+    for key in ("intro", "note", "steps", "summary_header"):
+        assert text(f"zebegna.report.{key}", lang) in reply
+    summary = text("zebegna.report.summary", lang,
+                   types=text("types.sexual_harassment.name", lang),
+                   severity=text("severity.medium", lang), time="2026-12-05 11:20",
+                   group="Test group", user="@sender_x", user_id=SENDER)
+    assert summary in reply
+
+
+def test_report_steps_say_menus_vary_and_bots_cannot_report():
+    _, _, _, reply = guidance()
+    assert "Menus can differ between app versions" in reply
+    assert "can't report accounts for you" in reply
+
+
+def test_report_never_claims_reported_or_leaks():
+    for case in (UNSURE, result()):
+        for lang in LANGS:
+            g, bot, eid, reply = guidance(case=case, lang=lang)
+            low = reply.lower()
+            assert "reported to telegram" not in low and "has been reported" not in low
+            assert "was reported" not in low and "we reported" not in low
+            for word in ("Hana", "hana_t", "kill", "tonight"):  # her, and the abusive text
+                assert word not in reply
+            assert bot.group_posts() == []  # nothing in the group
+    # the wording itself never claims it was done
+    for lang in LANGS:
+        for key in ("intro", "note", "steps", "summary_header", "in_group", "help_her"):
+            assert "reported by" not in text(f"zebegna.report.{key}", lang).lower()
+
+
+def test_report_still_in_group_says_report_before_removing():
+    for action in (None, alerts.KEEP):
+        *_, reply = guidance(status_action=action)
+        assert text("zebegna.report.in_group", "en") in reply
+        assert "can't be reported after deletion" in reply
+    for action in (alerts.REMOVE,):
+        *_, reply = guidance(status_action=action)
+        assert text("zebegna.report.in_group", "en") not in reply
+    *_, reply = guidance(case=result())  # removed automatically
+    assert text("zebegna.report.in_group", "en") not in reply
+
+
+def test_report_serious_threat_adds_help_for_her():
+    *_, reply = guidance(case=result(types=("threat",)))
+    assert text("zebegna.report.help_her", "en") in reply
+    assert "991" in reply and "7711" in reply and "💜 Help the targeted woman" in reply
+    *_, reply = guidance(case=result(types=("blackmail",)))
+    assert text("zebegna.report.help_her", "en") in reply
+    *_, reply = guidance(case=result(types=("doxxing",)))  # high, but not threat/blackmail
+    assert text("zebegna.report.help_her", "en") not in reply
+    *_, reply = guidance(case=UNSURE)
+    assert text("zebegna.report.help_her", "en") not in reply
+
+
+def test_report_without_username_uses_first_name_and_id():
+    *_, reply = guidance(sender_username=None, first_name="Ex")
+    assert "Sender: Ex" in reply and f"Sender user ID: {SENDER}" in reply
+
+
+def test_report_is_recorded_but_keeps_text_and_status():
+    g, bot, eid, _ = guidance()
+    assert g.evidence.meta(eid).status == PENDING and g._item(eid).body is not None
+    _, _, body, kw = bot.edits[-1]
+    assert ev("report_guide", time="11:21") in body and "<blockquote>" in body
+    assert actions(kw["reply_markup"]) == ["rm", "keep", "ban", "sup", "rep"]
+
+
+def test_report_admin_only():
+    g, bot, eid = setup()
+    reply = run(g.on_action(bot, SimpleNamespace(id=SENDER, username="x", first_name="x"),
+                            alerts.REPORT, eid, "en"))
+    assert reply == text("zebegna.button.not_admin", "en") and bot.edits == []

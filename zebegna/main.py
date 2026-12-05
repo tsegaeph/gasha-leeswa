@@ -22,6 +22,10 @@ and sends a private alert to each group admin who has pressed Start.
   it); owners and admins cannot be banned. A ban deletes the message if it
   is still in the group; the announcement is neutral (no quote, nothing
   about who was targeted). 🔓 Unban then replaces ⛔ Ban.
+- 🚩 Report guidance: bots cannot report accounts (no Bot API method), so
+  the admin gets, privately, the steps to report the sender in the Telegram
+  app and a copy-ready summary (type, severity, time, group, sender
+  @username and user ID; never the message text, never the woman).
 - Alerts show the message text (trigger words in bold) with the type,
   severity, confidence and explanation, with no time limit. As soon as one
   admin decides (Remove / Keep / Restore / Keep removed), every admin's copy
@@ -55,7 +59,7 @@ from telegram.ext import (Application, CallbackQueryHandler, CommandHandler,
 
 from engine.classify import classify
 from shared.botutil import application_builder, make_error_handler, require_token, with_retry
-from shared.content import LANGS
+from shared.content import LANGS, text
 from shared.handoff import HandoffStore, default_store, handoff_item, link as handoff_link
 from zebegna import alerts
 from zebegna.alerts import admin_lang, group_text, t
@@ -100,6 +104,16 @@ def sender_of(record: dict | None) -> tuple[int | None, str]:
     sender = (record or {}).get("sender") or {}
     username, first = sender.get("username"), sender.get("first_name")
     return sender.get("id"), f"@{username}" if username else (first or "?")
+
+
+def eat_time(sent_at) -> str:
+    """"2026-12-05 14:52" in Ethiopia time, from an ISO time; "?" if unknown."""
+    if not sent_at:
+        return "?"
+    when = datetime.fromisoformat(sent_at) if isinstance(sent_at, str) else sent_at
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return when.astimezone(EAT).strftime("%Y-%m-%d %H:%M")
 
 
 def display_name(user) -> str:
@@ -508,6 +522,11 @@ class Guard:
             self.record(eid, "support", user)  # not a decision: the text stays
             return t("button.support", lang, link=handoff_link(code))
 
+        if action == alerts.REPORT:
+            reply = self.report_guidance(eid, meta, lang)
+            self.record(eid, "report_guide", user)  # not a decision: the text stays
+            return reply
+
         if action == alerts.BAN:
             return await self._ban_prompt(bot, eid, meta, lang)
         if action in (alerts.BAN_ANNOUNCE, alerts.BAN_SILENT):
@@ -517,6 +536,28 @@ class Guard:
         if action == alerts.UNBAN:
             return await self._unban(bot, eid, meta, user, lang)
         return t("button.expired", lang)
+
+    # ---------- 🚩 Report guidance ----------
+
+    def report_guidance(self, eid: str, meta, lang: str) -> str:
+        """Steps to report the sender in the Telegram app, and a summary to
+        copy. Never says the account was reported (bots cannot do it), never
+        contains the message text or anything about the woman."""
+        record = self.evidence.get(eid) or {}
+        r = record.get("result") or {}
+        sender_id, who = sender_of(record)
+        parts = [t("report.intro", lang), t("report.note", lang)]
+        if meta.status in (PENDING, KEPT):  # still in the group: report the message first
+            parts.append(t("report.in_group", lang))
+        parts += [t("report.steps", lang), t("report.summary_header", lang),
+                  t("report.summary", lang, types=alerts.type_names(r, lang),
+                    severity=text(f"severity.{r.get('severity', 'none')}", lang),
+                    time=eat_time(record.get("time")),
+                    group=(record.get("group") or {}).get("title") or "?",
+                    user=who, user_id=sender_id if sender_id is not None else "?")]
+        if r.get("severity") == "high" and {"threat", "blackmail"} & set(r.get("gbv_types") or ()):
+            parts.append(t("report.help_her", lang))
+        return "\n\n".join(parts)
 
     # ---------- ⛔ Ban ----------
 
