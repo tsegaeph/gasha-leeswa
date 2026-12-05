@@ -85,8 +85,16 @@ cleared: |-
 
   ምክር፦ ይህን ውይይት ከቴሌግራም ምናሌ ማጽዳትም ይችላሉ (⋮ → Clear history)።
 
-# ---------- Real menu (after the secret word) ----------
+# ---------- Language (asked first, before anything else) ----------
+choose_lang: 🍲 ቋንቋ ይምረጡ
 lang_button: አማርኛ
+lang_change_button: 🌐 ቋንቋ / Language
+
+# ---------- Real menu (after the secret word) ----------
+welcome: |-
+  💜 እንኳን ደህና መጣሽ። እዚህ በመገኘትሽ ደስ ብሎኛል።
+
+  ብቻሽን አይደለሽም፤ እየደረሰብሽ ያለው ነገር ያንቺ ጥፋት አይደለም። ይህ ደህንነቱ የተጠበቀና የግል ቦታ ነው፤ ምን እና መቼ እንደምታጋሪ የምትወስኚው አንቺ ነሽ።
 
 intro: |-
   🛡 ከመጀመርሽ በፊት
@@ -94,7 +102,8 @@ intro: |-
   • ይህ ቦት ክፍለ-ጊዜው ካለቀ በኋላ ምንም አያስቀምጥም፤ ምንም አይጻፍም።
   • በማንኛውም ጊዜ /clear ጻፊ። ይህን ውይይት ያጠፋል፣ ቦቱም ወደ ምግብ አሰራር ይመለሳል።
   • ለ30 ደቂቃ ምንም ካልተላከ ቦቱ ክፍለ-ጊዜውን በራሱ ይረሳል።
-  ቋንቋ ምረጪ፦
+
+  ዝግጁ ስትሆኚ ያሳሰቡሽን መልዕክቶች (አንድ ወይም ብዙ) ፎርዋርድ አድርጊልኝ። አጭር ማጠቃለያና ምን ማድረግ እንደምትችዪ እመልሳለሁ። ቃላቸውን አልደግምም።
 
 menu: |-
   🛡 ጋሻ — ብቻሽን አይደለሽም።
@@ -225,6 +234,7 @@ zebegna:
 
     አስተዳዳሪዎች፦ አሁን Start ስለተጫኑ ማንቂያ ይደርስዎታል። ማንቂያ የሚፈልግ እያንዳንዱ አስተዳዳሪ እዚህ አንድ ጊዜ Start መጫን አለበት።
     ጤናማ መልዕክቶች አይቀመጡም። የተጠቆሙ መልዕክቶች ለማስረጃ በምስጢር ተቆልፈው በማስታወሻ ውስጥ ለ7 ቀን ይቆያሉ፤ ከዚያ ይጠፋሉ።
+    ማንቂያዎች የተጠቆመውን ጽሑፍ (ጥቆማውን ያስነሱት ቃላት በወፍራም) የሚያሳዩት አንድ አስተዳዳሪ እስኪወስን ወይም ለ24 ሰዓት ብቻ ነው፤ ከዚያ ከሁሉም አስተዳዳሪዎች ማንቂያ ይጠፋል።
 
     ወደ ቡድን እንደ አስተዳዳሪ ያክሉኝ፤ "መልዕክት የማጥፋት" ፈቃድ ይስጡኝ። ለትዕዛዞች /help።
   start_group: 🛡 ዘበኛ ይህን ቡድን በሴቶች ላይ ከሚደርስ የመስመር ላይ ጥቃት ይጠብቃል። አስተዳዳሪዎች፦ ማንቂያ ለመቀበል @Zebegna_guardBot ላይ በግል Start ይጫኑ። /help
@@ -300,38 +310,16 @@ zebegna:
     support_button: 💜 ድጋፍ ላክ
     restore_button: ↩️ መልስ
     keep_removed_button: ✅ ጠፍቶ ይቆይ
-    show_button: 👁 ጽሑፉን አሳይ
-  show:
-    header: "👁 በ{group} የተጠቆመ መልዕክት። ጥቆማውን ያስነሱት ቃላት በወፍራም ተጽፈዋል። ይህ መልዕክት በ{seconds} ሰከንድ ውስጥ ራሱን ያጠፋል።"
-    rules: "ደንቦች፦ {names}"
+    text: "💬 መልዕክቱ (ጥቆማውን ያስነሱት ቃላት በወፍራም)፦"
     cut: "… (ተቆርጧል)"
-    toast: በግል ተልኮልዎታል፤ በ{seconds} ሰከንድ ውስጥ ራሱን ያጠፋል።
-    failed: ጽሑፉን ልልክልዎ አልቻልኩም። @Zebegna_guardBot ላይ Start ይጫኑና እንደገና ይሞክሩ።
-  rule_names:
-    threat_words: የማስፈራሪያ ቃላት
-    threat_verb: "«እ...ሻለሁ» የማስፈራሪያ ግስ"
-    threat_phrase: የማስፈራሪያ ሐረግ
-    threat_emoji: የጦር መሳሪያ ወይም የሞት ምልክት (emoji)
-    exposure_plus_condition: በቅድመ ሁኔታ የማጋለጥ ዛቻ
-    exposure_plus_demand: ጥያቄ ያለው የማጋለጥ ዛቻ
-    image_threat: የግል ምስል የመለጠፍ ዛቻ
-    either_or_demand: "«ወይ ... ወይ» ጥያቄ ከማጋለጥ ጋር"
-    unseen_private_plus_demand: የግል ምስልን የሚጠቁም ጥያቄ
-    phone_number: ስልክ ቁጥር ተጋርቷል
-    doxxing_words: የግል መረጃ ተጋርቷል
-    location_doxxing: አድራሻዋ ተጋርቷል
-    sexual_words: የወሲብ ነክ ቃላት
-    gendered_insult_words: ሴትን የሚሰድብ ቃል
-    insult_words: ስድብ
-    photo_request: ፎቶ መጠየቅ
-    photo_request_bare: ፎቶ መጠየቅ
-    private_request: ለብቻ ለመገናኘት ወይም ለመደወል መጠየቅ
-    wearing_question: "«ምን ለብሰሻል» ጥያቄ"
-    stalking_words: ክትትል ወይም ቁጥጥር
-    stalking_presence: "«ደጅሽ ነኝ / አየሁሽ»"
-    indirect_threat: ቀጥተኛ ያልሆነ ዛቻ
-    type_model: የኮምፒውተር ሞዴል ግምት (ደንብ አልተገኘም)
-    model_score: የኮምፒውተር ሞዴል ግምት (ደንብ አልተገኘም)
+    privacy: "🔒 አንድ አስተዳዳሪ እንደወሰነ ወይም ከ24 ሰዓት በኋላ ጽሑፉ ከዚህ ማንቂያ ለሁሉም አስተዳዳሪዎች ይጠፋል።"
+  decision:
+    removed: "🗑 በ{name} ተወግዷል — {types}፣ {severity}"
+    kept: "✅ በ{name} ውሳኔ ቆይቷል — {types}፣ {severity}"
+    kept_removed: "✅ በ{name} ውሳኔ ጠፍቶ ቆይቷል — {types}፣ {severity}"
+    restored: "↩️ በ{name} ተመልሷል — {types}፣ {severity}"
+    gone: "🗑 ከቡድኑ አስቀድሞ ጠፍቷል ({name} አረጋግጠዋል) — {types}፣ {severity}"
+    hidden: "🕒 ከ24 ሰዓት በኋላ ጽሑፉ ተደብቋል፤ እስካሁን ውሳኔ የለም — {types}፣ {severity}"
   batch:
     header: "⚠️ ዘበኛ — በ{group} በአንድ ደቂቃ ውስጥ ተጨማሪ {n} መልዕክቶች ተጠቁመዋል፦"
     line: "{i}. {types} · {severity} · {confidence}{possible}"

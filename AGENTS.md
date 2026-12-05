@@ -7,8 +7,8 @@ Project context for the coding agent. Read this before every task and follow it 
 Two Telegram bots on one shared engine, for Ethiopian women facing online abuse (BRUH-Enat Hackathon 2026, Track 03: Protecting Women Online).
 
 1. **Engine** — `engine.classify(text)` understands Amharic (Ge'ez script, `am`), Amharic written in Latin letters (`am_latn`), and English (`en`) — these three only. Afaan Oromoo and Tigrinya are on the roadmap, not in scope. It labels abuse type and severity and explains why, fully offline.
-2. **Gasha** (private bot for the woman) — disguised as a recipe bot ("Ye-Bet Migib"); a secret word opens the real menu. She forwards abusive messages; the bot replies with a **summary only** (never repeats the abuse), safety guidance by abuse type, an evidence PDF (only with consent), support contacts (EWLA 7711, police 991), a silent one-tap check-in, a consented referral to a caseworker dashboard, and /exit to wipe the session.
-3. **Zebegna** (group moderation bot) — added to a Telegram group as admin. Runs `classify()` on every message. Clear, serious cases are removed at once and admins are alerted privately with Restore / Keep removed buttons; unsure cases stay in the group and admins get Remove / Keep buttons. It keeps encrypted evidence in memory and offers a "Send support" one-time link that opens Gasha. `/report` is private (the command is deleted at once).
+2. **Gasha** (private bot for the woman) — disguised as a recipe bot ("Ye-Bet Migib"). Language first: a new user picks አማርኛ / English before anything else, and every screen follows her choice (memory only). A secret word (`SECRET_WORD` may list several, comma-separated; compared after `engine.normalize.fold_word`) opens the real menu: welcome, then "Before you start". She forwards abusive messages; the bot replies with a **summary only** (never repeats the abuse), safety guidance by abuse type, an evidence PDF (only with consent), support contacts (EWLA 7711, police 991), a silent one-tap check-in, a consented referral to a caseworker dashboard, and /exit to wipe the session.
+3. **Zebegna** (group moderation bot) — added to a Telegram group as admin. Runs `classify()` on every message. Clear, serious cases are removed at once and admins are alerted privately with Restore / Keep removed buttons; unsure cases stay in the group and admins get Remove / Keep buttons. Alerts show the message text (trigger words in bold); as soon as one admin decides, every admin's copy is edited so only the decision remains, and the text is hidden after 24 h without a decision. It keeps encrypted evidence in memory and offers a "Send support" one-time link that opens Gasha. `/report` is private (the command is deleted at once).
 4. **Caseworker dashboard** — built separately by the partner team (Next.js + Express). We only send it a JSON request (contract below). We provide a mock server for testing.
 
 ## Hard rules
@@ -77,7 +77,7 @@ classify(text: str, context: str | None = None, highlights: bool = False) -> {
   "lang": "am" | "am_latn" | "en" | "unknown",
   "model_score": float | None,
   "highlights": list[[int, int]],  # only with highlights=True: character spans of the
-                                   # words that made the rules fire (Zebegna "Show text")
+                                   # words that made the rules fire (Zebegna alerts)
 }
 ```
 
@@ -119,4 +119,4 @@ No names, phone numbers or message text unless evidence consent is true.
 
 ## Environment
 
-`.env` (never committed): `GASHA_TOKEN`, `ZEBEGNA_TOKEN`, `SECRET_WORD`, `DASHBOARD_URL=http://localhost:8001`, `FERNET_KEY`.
+`.env` (never committed): `GASHA_TOKEN`, `ZEBEGNA_TOKEN`, `SECRET_WORD` (one or more words, comma-separated), `DASHBOARD_URL=http://localhost:8001`, `FERNET_KEY`.

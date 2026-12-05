@@ -1,10 +1,14 @@
 """In-memory sessions for Gasha. Nothing here is ever written to disk.
 
-A session holds: whether the secret menu is open, the chosen language, the ids
-of every message in the chat (hers and the bot's, so /clear can delete them),
+A session holds: whether the secret menu is open, the ids of every message
+in the chat (hers and the bot's, so /clear can delete them),
 and the engine results of forwarded messages waiting to be summarised. The
 message text itself is never stored: each message is classified on arrival
 and only the result (types, severity, reasons) is kept until the summary.
+
+Her language choice ("am" / "en") is kept apart from the session, in memory
+only, so it survives /clear and the 30-minute expiry (it is only the recipe
+bot's language and reveals nothing); a restart forgets it.
 """
 
 from __future__ import annotations
@@ -22,7 +26,6 @@ BATCH_WAIT = 4.0  # seconds without a new forward before the summary
 class Session:
     chat_id: int
     last_active: float
-    lang: str | None = None
     unlocked: bool = False
     intro_seen: bool = False
     message_ids: list[int] = field(default_factory=list)
@@ -56,7 +59,6 @@ class Session:
         self.message_ids.clear()
         self.unlocked = False
         self.intro_seen = False
-        self.lang = None
         self.ack_sent = False
 
 
@@ -68,6 +70,14 @@ class SessionStore:
         self.timeout = timeout
         self.clock = clock
         self._sessions: dict[int, Session] = {}
+        self._langs: dict[int, str] = {}  # chat id -> chosen language (memory only)
+
+    def lang_of(self, chat_id: int) -> str | None:
+        """Her chosen language, or None if she has not chosen yet."""
+        return self._langs.get(chat_id)
+
+    def set_lang(self, chat_id: int, lang: str) -> None:
+        self._langs[chat_id] = lang
 
     def __len__(self) -> int:
         return len(self._sessions)

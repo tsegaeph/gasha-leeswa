@@ -1,43 +1,63 @@
-"""Private admin alerts: text and buttons.
+"""Private admin alerts: text and buttons (HTML, parse_mode="HTML").
 
-Left in the group (unsure cases):  [🗑 Remove] [✅ Keep] [💜 Send support]
-Removed automatically (serious):    [↩️ Restore] [✅ Keep removed] [💜 Send support]
-Every alert, second row:            [👁 Show text]
+Buttons depend on the review status of the message:
+  pending (left in the group):      [🗑 Remove] [✅ Keep] [💜 Send support]
+  auto_removed (serious, removed):  [↩️ Restore] [✅ Keep removed] [💜 Send support]
+  kept:                             [🗑 Remove] [💜 Send support]
+  removed:                          [↩️ Restore] [💜 Send support]
+  restored:                         [💜 Send support]
 
-Alerts never quote the message: they show the group, GBV types, severity,
-confidence, the engine's explanation and a link to the message (or that it
-was removed). "👁 Show text" sends the text privately to the admin who
-pressed it (trigger words in bold, rule names in am + en) and deletes it
-after SHOW_SECONDS.
+While nobody has decided, an alert shows the message text (trigger words in
+bold), the GBV types, severity, confidence, the engine's explanation and a
+link (or that it was removed). As soon as an admin decides, every admin's
+copy is edited so the text disappears and only the decision remains
+("🗑 Removed by @admin — threat, high"); the text also disappears after
+TEXT_HIDE_AFTER seconds without a decision (zebegna.main.Guard).
 """
 
 from __future__ import annotations
 
 import html
+from typing import NamedTuple
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
 from engine.labels import GBV_TYPES
 from shared.content import text
+from zebegna.evidence import AUTO_REMOVED, KEPT, PENDING, REMOVED, RESTORED
 from zebegna.moderation import possible_concern
 
 # Callback data: "zb:<action>:<evidence id>" (well under Telegram's 64 bytes).
 PREFIX = "zb"
-REMOVE, KEEP, SUPPORT, RESTORE, KEEP_REMOVED, SHOW = "rm", "keep", "sup", "rs", "kr", "txt"
+REMOVE, KEEP, SUPPORT, RESTORE, KEEP_REMOVED = "rm", "keep", "sup", "rs", "kr"
 LEVEL, TOGGLE = "lvl", "tog"  # /settings buttons
-ACTIONS = (REMOVE, KEEP, SUPPORT, RESTORE, KEEP_REMOVED, SHOW)
-PENDING_ACTIONS = (REMOVE, KEEP, SUPPORT)
-REMOVED_ACTIONS = (RESTORE, KEEP_REMOVED, SUPPORT)
+ACTIONS = (REMOVE, KEEP, SUPPORT, RESTORE, KEEP_REMOVED)
+STATUS_ACTIONS = {
+    PENDING: (REMOVE, KEEP, SUPPORT),
+    AUTO_REMOVED: (RESTORE, KEEP_REMOVED, SUPPORT),
+    KEPT: (REMOVE, SUPPORT),
+    REMOVED: (RESTORE, SUPPORT),
+    RESTORED: (SUPPORT,),
+}
+UNDECIDED = (PENDING, AUTO_REMOVED)  # no admin decision yet: the text may be shown
 _BUTTON = {REMOVE: "remove", KEEP: "keep", SUPPORT: "support", RESTORE: "restore",
-           KEEP_REMOVED: "keep_removed", SHOW: "show"}
+           KEEP_REMOVED: "keep_removed"}
+# Decisions shown in place of the text: content keys zebegna.decision.<key>.
+DECISIONS = ("removed", "kept", "kept_removed", "restored", "gone", "hidden")
 TOGGLES = ("auto", "note")  # auto-remove serious cases; neutral line after a removal
-BATCH_MAX = 20  # items per batch message (4 buttons each, Telegram allows 100)
-SHOW_SECONDS = 60  # the private "Show text" message deletes itself after this
-SHOW_MAX_CHARS = 3500  # flagged text shown at most (Telegram allows 4096 per message)
+BATCH_MAX = 20  # items per batch message (3 buttons each, Telegram allows 100)
+TEXT_MAX_CHARS = 3000  # message text shown at most in one alert (Telegram allows 4096)
+BATCH_TEXT_CHARS = 2400  # shared by all the items of one batch message
+TEXT_HIDE_AFTER = 24 * 3600  # seconds: the text leaves the alert even without a decision
 
 
 def t(key: str, lang: str, **fmt) -> str:
     return text(f"zebegna.{key}", lang, **fmt)
+
+
+def h(key: str, lang: str, **fmt) -> str:
+    """Content text, HTML-escaped (placeholders included)."""
+    return html.escape(t(key, lang, **fmt))
 
 
 def group_text(key: str, **fmt) -> str:
@@ -54,33 +74,82 @@ def type_names(result: dict, lang: str) -> str:
     return ", ".join(text(f"types.{x}.name", lang) for x in types)
 
 
-def alert_text(result: dict, group: str, link: str | None, lang: str,
-               reported: bool = False, removed: bool = False,
-               auto_problem: str | None = None) -> str:
-    """`removed`: Zebegna deleted the message automatically. `auto_problem`:
-    a serious case it could not delete ("no_right", "too_old", "failed")."""
-    lines = [t("alert.header", lang, group=group or "?")]
+def bold_spans(body: str, spans) -> str:
+    """HTML for Telegram: `body` escaped, with the (start, end) character
+    spans in bold. Overlapping spans, and spans only whitespace apart, are
+    merged ("<b>I will kill you</b>")."""
+    merged: list[list[int]] = []
+    for start, end in sorted((max(0, a), min(len(body), b)) for a, b in spans or ()):
+        if start >= end:
+            continue
+        if merged and (start <= merged[-1][1] or not body[merged[-1][1]:start].strip()):
+            merged[-1][1] = max(merged[-1][1], end)
+        else:
+            merged.append([start, end])
+    out, pos = [], 0
+    for start, end in merged:
+        out += [html.escape(body[pos:start]), "<b>", html.escape(body[start:end]), "</b>"]
+        pos = end
+    out.append(html.escape(body[pos:]))
+    return "".join(out)
+
+
+def quote(body: str, spans, lang: str, limit: int = TEXT_MAX_CHARS) -> str:
+    """The flagged text as an HTML block quote, trigger words in bold,
+    shortened to `limit` characters."""
+    shown = bold_spans(body[:limit], spans)
+    if len(body) > limit:
+        shown += h("alert.cut", lang)
+    return f"<blockquote>{shown}</blockquote>"
+
+
+def alert_text(result: dict, group: str | None, link: str | None, lang: str, *,
+               body: str | None = None, spans=(), reported: bool = False,
+               removed: bool = False, auto_problem: str | None = None) -> str:
+    """An undecided alert (HTML). `body`: the message text to show (trigger
+    words in `spans` in bold). `removed`: Zebegna deleted the message
+    automatically. `auto_problem`: a serious case it could not delete
+    ("no_right", "too_old", "failed")."""
+    lines = [h("alert.header", lang, group=group or "?")]
     if removed:
-        lines.append(t("alert.auto_removed", lang))
+        lines.append(h("alert.auto_removed", lang))
     elif auto_problem:
-        lines.append(t(f"alert.auto_{auto_problem}", lang))
+        lines.append(h(f"alert.auto_{auto_problem}", lang))
     if possible_concern(result):
-        lines.append(t("alert.possible", lang))
+        lines.append(h("alert.possible", lang))
     if reported:
-        lines.append(t("alert.reported", lang))
+        lines.append(h("alert.reported", lang))
+    if body is not None:
+        lines += ["", h("alert.text", lang), quote(body, spans, lang)]
     if removed:
-        link_line = t("alert.removed_link", lang)
+        link_line = h("alert.removed_link", lang)
     else:
-        link_line = t("alert.link", lang, link=link) if link else t("alert.no_link", lang)
+        link_line = h("alert.link", lang, link=link) if link else h("alert.no_link", lang)
     lines += [
         "",
-        t("alert.types", lang, types=type_names(result, lang)),
-        t("alert.severity", lang, severity=text(f"severity.{result['severity']}", lang)),
-        t("alert.confidence", lang, confidence=t(f"confidence.{result['confidence']}", lang)),
-        t("alert.why", lang, explain=(result.get("explanation") or {}).get(lang, "")),
+        h("alert.types", lang, types=type_names(result, lang)),
+        h("alert.severity", lang, severity=text(f"severity.{result['severity']}", lang)),
+        h("alert.confidence", lang, confidence=t(f"confidence.{result['confidence']}", lang)),
+        h("alert.why", lang, explain=(result.get("explanation") or {}).get(lang, "")),
         link_line,
     ]
+    if body is not None:
+        lines += ["", h("alert.privacy", lang)]
     return "\n".join(lines)
+
+
+def decision_line(result: dict, decision: str, name: str | None, lang: str) -> str:
+    """"🗑 Removed by @admin — threat, high" (HTML-escaped)."""
+    return h(f"decision.{decision}", lang, name=name or "?", types=type_names(result, lang),
+             severity=text(f"severity.{result['severity']}", lang))
+
+
+def decided_text(result: dict, group: str | None, decision: str, name: str | None,
+                 lang: str) -> str:
+    """An alert after a decision (or after TEXT_HIDE_AFTER): no text, only
+    the group and the decision."""
+    return "\n".join([h("alert.header", lang, group=group or "?"),
+                      decision_line(result, decision, name, lang)])
 
 
 def callback(action: str, eid: str) -> str:
@@ -97,8 +166,8 @@ def parse_callback(data: str | None) -> tuple[str, str] | None:
     return parts[1], parts[2]
 
 
-def _actions(removed: bool) -> tuple[str, ...]:
-    return REMOVED_ACTIONS if removed else PENDING_ACTIONS
+def _actions(status: str) -> tuple[str, ...]:
+    return STATUS_ACTIONS.get(status, (SUPPORT,))
 
 
 def _button(action: str, eid: str, lang: str) -> InlineKeyboardButton:
@@ -106,82 +175,52 @@ def _button(action: str, eid: str, lang: str) -> InlineKeyboardButton:
                                 callback_data=callback(action, eid))
 
 
-def alert_keyboard(eid: str, lang: str, removed: bool = False) -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup([
-        [_button(a, eid, lang) for a in _actions(removed)],
-        [_button(SHOW, eid, lang)],
-    ])
+def alert_keyboard(eid: str, lang: str, status: str = PENDING) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup([[_button(a, eid, lang) for a in _actions(status)]])
 
 
-def batch_text(items: list[tuple[dict, str | None, bool]], group: str, lang: str) -> str:
-    """items: (classify result, link, removed) per flagged message, numbered from 1."""
-    lines = [t("batch.header", lang, n=len(items), group=group or "?"), ""]
-    for i, (result, link, removed) in enumerate(items, 1):
-        lines.append(t("batch.line", lang, i=i, types=type_names(result, lang),
-                       severity=text(f"severity.{result['severity']}", lang),
-                       confidence=t(f"confidence.{result['confidence']}", lang),
-                       possible=t("batch.possible", lang) if possible_concern(result) else "")
-                     + (t("batch.removed", lang) if removed else ""))
-        if link and not removed:
-            lines.append(t("batch.link", lang, link=link))
+class BatchItem(NamedTuple):
+    result: dict
+    link: str | None
+    status: str
+    body: str | None = None  # None: the text is hidden (decided, or after 24 h)
+    spans: tuple = ()
+    decision: str | None = None  # zebegna.decision.<key> when the text is hidden
+    name: str | None = None  # the admin who decided
+
+
+def batch_text(items: list[BatchItem], group: str | None, lang: str) -> str:
+    """One message for several flagged messages, numbered from 1 (HTML)."""
+    lines = [h("batch.header", lang, n=len(items), group=group or "?"), ""]
+    limit = max(80, BATCH_TEXT_CHARS // max(1, len(items)))
+    for i, it in enumerate(items, 1):
+        if it.body is None:
+            lines.append(f"{i}. " + decision_line(it.result, it.decision or "hidden", it.name, lang))
+            continue
+        removed = it.status == AUTO_REMOVED
+        lines.append(h("batch.line", lang, i=i, types=type_names(it.result, lang),
+                       severity=text(f"severity.{it.result['severity']}", lang),
+                       confidence=t(f"confidence.{it.result['confidence']}", lang),
+                       possible=t("batch.possible", lang) if possible_concern(it.result) else "")
+                     + (h("batch.removed", lang) if removed else ""))
+        lines.append(quote(it.body, it.spans, lang, limit))
+        if it.link and not removed:
+            lines.append(h("batch.link", lang, link=it.link))
+    if any(it.body is not None for it in items):
+        lines += ["", h("alert.privacy", lang)]
     return "\n".join(lines)
 
 
-def batch_keyboard(items: list[tuple[str, bool]], lang: str) -> InlineKeyboardMarkup:
-    """items: (evidence id, removed). One row per item: [🗑 n] [✅ n] [💜 n] [👁 n],
-    or [↩️ n] [✅ n] [💜 n] [👁 n] for a message removed automatically."""
+def batch_keyboard(items: list[tuple[str, str]], lang: str) -> InlineKeyboardMarkup:
+    """items: (evidence id, status). One row per item, e.g. [🗑 1] [✅ 1] [💜 1],
+    or [↩️ 1] [✅ 1] [💜 1] for a message removed automatically."""
     def icon(a: str) -> str:
         return t(f"alert.{_BUTTON[a]}_button", lang).split()[0]
 
     return InlineKeyboardMarkup([
         [InlineKeyboardButton(f"{icon(a)} {i}", callback_data=callback(a, eid))
-         for a in (*_actions(removed), SHOW)]
-        for i, (eid, removed) in enumerate(items, 1)
-    ])
-
-
-def bold_spans(body: str, spans) -> str:
-    """HTML for Telegram (parse_mode="HTML"): `body` escaped, with the
-    (start, end) character spans in bold. Overlapping spans are merged."""
-    out, pos = [], 0
-    for start, end in sorted((max(0, a), min(len(body), b)) for a, b in spans or ()):
-        start = max(start, pos)
-        if start >= end:
-            continue
-        out += [html.escape(body[pos:start]), "<b>", html.escape(body[start:end]), "</b>"]
-        pos = end
-    out.append(html.escape(body[pos:]))
-    return "".join(out)
-
-
-def rule_names(reasons, lang: str) -> str:
-    """The engine's abuse rule ids in plain words (safe exemptions left out)."""
-    names = []
-    for r in reasons or ():
-        try:
-            name = t(f"rule_names.{r}", lang)
-        except KeyError:
-            continue  # not an abuse rule (e.g. a safe exemption)
-        if name not in names:
-            names.append(name)
-    return ", ".join(names) or "—"
-
-
-def show_text(body: str, spans, reasons, group: str, lang: str) -> str:
-    """The private "Show text" message (HTML): header in the admin's language,
-    the flagged text with trigger words in bold, then the rule names in
-    Amharic and English."""
-    cut = len(body) > SHOW_MAX_CHARS
-    shown = bold_spans(body[:SHOW_MAX_CHARS], spans)
-    if cut:
-        shown += html.escape(t("show.cut", lang))
-    return "\n".join([
-        html.escape(t("show.header", lang, group=group or "?", seconds=SHOW_SECONDS)),
-        "",
-        shown,
-        "",
-        html.escape(t("show.rules", "am", names=rule_names(reasons, "am"))),
-        html.escape(t("show.rules", "en", names=rule_names(reasons, "en"))),
+         for a in _actions(status)]
+        for i, (eid, status) in enumerate(items, 1)
     ])
 
 

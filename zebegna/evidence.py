@@ -1,7 +1,8 @@
 """Encrypted in-memory evidence for flagged group messages.
 
 Only messages that triggered an alert are kept. Each record (text, sender id
-and username, group, time, SHA-256 of the text, classify() result) is
+and username, group, time, SHA-256 of the text, classify() result, the
+character spans of the trigger words) is
 encrypted with Fernet (key FERNET_KEY from .env; if it is missing, a key is
 generated in memory and a warning is logged). Records expire after 7 days and
 nothing is ever written to disk, so a restart wipes them.
@@ -81,7 +82,8 @@ class EvidenceStore:
 
     def add(self, *, text: str, sender_id: int | None, sender_username: str | None,
             chat_id: int, chat_title: str | None, message_id: int,
-            sent_at: datetime | None, result: dict, media: bool = False) -> str:
+            sent_at: datetime | None, result: dict, media: bool = False,
+            highlights=None) -> str:
         """Encrypt and keep one flagged message; return its evidence id."""
         eid = secrets.token_urlsafe(9)
         while eid in self._tokens:
@@ -95,6 +97,7 @@ class EvidenceStore:
             "time": sent_at.isoformat() if sent_at else None,
             "result": result,
             "media": media,  # the text was a caption (the photo/file is not kept)
+            "highlights": [list(x) for x in highlights or ()],  # trigger-word spans
         }
         self._tokens[eid] = self._fernet.encrypt(json.dumps(record, ensure_ascii=False).encode("utf-8"))
         self._meta[eid] = Meta(chat_id, message_id, self.clock())

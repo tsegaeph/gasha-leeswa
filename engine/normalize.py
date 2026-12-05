@@ -77,3 +77,16 @@ def normalize(text: str) -> tuple[str, str]:
     """Return (clean_text, lang). Use prepare() to also get the Ge'ez version."""
     p = prepare(text)
     return p.clean, p.lang
+
+
+_EDGE_PUNCT = " \t\r\n.,!?;:'\"።፣፤፥፦፧"
+
+
+def fold_word(text: str) -> str:
+    """A short word folded for exact comparison (Gasha's secret words): NFC,
+    invisible characters removed, Amharic look-alike letters merged (ሐ/ኀ → ሀ,
+    ሠ → ሰ, ዐ → አ, ፀ → ጸ), case folded, inner spaces collapsed, surrounding
+    spaces and punctuation trimmed. No evasion swaps (0 stays 0)."""
+    t = unicodedata.normalize("NFC", text or "").translate(_INVISIBLE)
+    t = merge_lookalikes(t).casefold()
+    return _SPACES.sub(" ", t).strip(_EDGE_PUNCT)

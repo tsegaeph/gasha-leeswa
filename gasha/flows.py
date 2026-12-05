@@ -17,9 +17,19 @@ from shared.content import LANGS, get, text
 OTHER = "other"  # abusive, but no specific GBV type
 
 
-def intro(langs=LANGS) -> str:
-    """'Before you start' screen, in both languages (shown before she picks one)."""
-    return "\n\n".join(text("intro", lang) for lang in langs)
+def welcome(lang: str) -> str:
+    """Warm welcome, shown right after the secret word opens the menu."""
+    return text("welcome", lang)
+
+
+def intro(lang: str) -> str:
+    """'Before you start' screen, in her chosen language (after the welcome)."""
+    return text("intro", lang)
+
+
+def choose_lang() -> str:
+    """The language question, in both languages (Amharic first)."""
+    return "\n".join(text("choose_lang", lang) for lang in LANGS)
 
 
 def _count(results: list[dict]) -> Counter:

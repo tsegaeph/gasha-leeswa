@@ -178,10 +178,14 @@ def test_guidance_always_has_contacts():
         assert "7711" in g and "991" in g and "6388" not in g
 
 
-def test_intro_both_languages():
-    out = flows.intro()
-    assert text("intro", "am") in out and text("intro", "en") in out
-    assert "/clear" in out
+@pytest.mark.parametrize("lang", LANGS)
+def test_intro_and_welcome_in_one_language(lang):
+    other = "en" if lang == "am" else "am"
+    assert flows.intro(lang) == text("intro", lang) and "/clear" in flows.intro(lang)
+    assert text("intro", other) not in flows.intro(lang)
+    assert flows.welcome(lang) == text("welcome", lang)
+    q = flows.choose_lang()
+    assert q.index(text("choose_lang", "am")) < q.index(text("choose_lang", "en"))
 
 
 # ---------- sessions ----------
@@ -227,12 +231,14 @@ def test_message_id_tracking():
 def test_wipe_forgets_everything():
     store = SessionStore(clock=Clock())
     s = store.get(1)
-    s.unlocked, s.intro_seen, s.lang = True, True, "am"
+    s.unlocked, s.intro_seen = True, True
+    store.set_lang(1, "am")
     s.track(1)
     s.add_result({"is_abusive": True})
     store.wipe(1)
     assert 1 not in store
-    assert (s.unlocked, s.intro_seen, s.lang, s.message_ids, s.pending) == (False, False, None, [], [])
+    assert (s.unlocked, s.intro_seen, s.message_ids, s.pending) == (False, False, [], [])
+    assert store.lang_of(1) == "am"  # her language is not session data: it stays
     store.wipe(1)  # idempotent
 
 

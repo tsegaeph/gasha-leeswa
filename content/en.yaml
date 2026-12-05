@@ -85,18 +85,28 @@ cleared: |-
 
   Tip: you can also tidy this chat from Telegram's menu (⋮ → Clear history).
 
-# ---------- Real menu (after the secret word) ----------
+# ---------- Language (asked first, before anything else) ----------
+# choose_lang is shown in both languages, Amharic first, with two buttons.
+choose_lang: 🍲 Choose your language
 lang_button: English
+lang_change_button: 🌐 ቋንቋ / Language
 
-# Shown the first time the real menu opens in a session, in both languages,
-# before she chooses a language.
+# ---------- Real menu (after the secret word) ----------
+# The first time the secret word opens the menu in a session: welcome, then
+# "Before you start", both in her chosen language.
+welcome: |-
+  💜 Welcome. I am glad you are here.
+
+  You are not alone, and what is happening to you is not your fault. This is a safe, private space: you decide what to share and when.
+
 intro: |-
   🛡 Before you start
   • Telegram can keep what you send here on its servers and on your phone.
   • This bot keeps nothing after the session ends: nothing is written down.
   • Type /clear at any time. It deletes this conversation and the bot goes back to recipes.
   • After 30 minutes of silence the bot forgets the session by itself.
-  Choose your language:
+
+  When you are ready, forward me the messages that worry you (one or several). I will reply with a short summary and what you can do. I will not repeat their words.
 
 menu: |-
   🛡 Gasha — you are not alone.
@@ -228,6 +238,7 @@ zebegna:
 
     Admins: you have just pressed Start, so you will receive alerts. Every admin who wants alerts must press Start here once.
     Safe messages are not stored. Flagged messages are kept encrypted in memory for 7 days for evidence, then deleted.
+    Alerts show the flagged text (trigger words in bold) only until one admin decides, or for 24 hours; then it disappears from every admin's alert.
 
     Add me to a group as an admin with the Delete Messages right. /help for commands.
   start_group: "🛡 Zebegna is watching this group for online abuse against women. Admins: press Start on @Zebegna_guardBot in private to receive alerts. /help"
@@ -303,38 +314,16 @@ zebegna:
     support_button: 💜 Send support
     restore_button: ↩️ Restore
     keep_removed_button: ✅ Keep removed
-    show_button: 👁 Show text
-  show:   # 👁 Show text: sent privately to the admin who pressed it, deleted after 60 s
-    header: "👁 Flagged message in {group}. Trigger words are in bold. This message deletes itself in {seconds} seconds."
-    rules: "Rules: {names}"
+    text: "💬 Message (trigger words in bold):"
     cut: "… (shortened)"
-    toast: Sent to you privately; it deletes itself in {seconds} seconds.
-    failed: I could not send you the text. Press Start on @Zebegna_guardBot and try again.
-  rule_names:   # plain words for the engine's rule ids (engine/rules.py)
-    threat_words: threat words
-    threat_verb: threatening Amharic verb ("I will ... you")
-    threat_phrase: threatening phrase
-    threat_emoji: weapon or death emoji
-    exposure_plus_condition: threat to expose her, with a condition
-    exposure_plus_demand: threat to expose her, with a demand
-    image_threat: threat to post private images
-    either_or_demand: '"either ... or" demand with exposure'
-    unseen_private_plus_demand: hint at private images, with a demand
-    phone_number: phone number shared
-    doxxing_words: personal details shared
-    location_doxxing: her location shared
-    sexual_words: sexual language
-    gendered_insult_words: insult against women
-    insult_words: insult
-    photo_request: request for photos
-    photo_request_bare: request for photos
-    private_request: request to meet or call alone
-    wearing_question: '"what are you wearing"'
-    stalking_words: stalking or control
-    stalking_presence: '"I am outside / I saw you"'
-    indirect_threat: indirect threat
-    type_model: AI model guess (no rule fired)
-    model_score: AI model guess (no rule fired)
+    privacy: "🔒 The text disappears from this alert, for every admin, as soon as one admin decides, or after 24 hours."
+  decision:   # replaces the text in every admin's copy of the alert
+    removed: "🗑 Removed by {name} — {types}, {severity}"
+    kept: "✅ Kept by {name} — {types}, {severity}"
+    kept_removed: "✅ Kept removed by {name} — {types}, {severity}"
+    restored: "↩️ Restored by {name} — {types}, {severity}"
+    gone: "🗑 Already gone from the group (checked by {name}) — {types}, {severity}"
+    hidden: "🕒 Text hidden after 24 hours, no decision yet — {types}, {severity}"
   batch:
     header: "⚠️ Zebegna — {n} more messages flagged in {group} within a minute:"
     line: "{i}. {types} · {severity} · {confidence}{possible}"

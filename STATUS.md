@@ -271,6 +271,38 @@
     memory, GET /api/requests lists them; a repeated ref is not stored twice.
   - `tests/test_m5.py` (pypdf reads the PDF text layer; 583 tests total).
 
+- **M6** — language-first Gasha, several secret words, text in Zebegna alerts:
+  - Gasha asks for the language first (/start, /random or the first
+    message of a new user): one question in Amharic and English with
+    [አማርኛ] [English]. The choice is kept in memory per chat
+    (`SessionStore.lang_of/set_lang`), apart from the session, so it survives
+    /clear and the 30-min expiry; a restart forgets it. Every screen after
+    that (recipe menu, recipes, /random, welcome, "Before you start", menu,
+    ack, Done, summary, guidance, contacts, toasts, /clear) is in her
+    language. "🌐 ቋንቋ / Language" in the recipe menu asks again.
+  - `SECRET_WORD` may hold several comma-separated words; any unlocks.
+    `engine.normalize.fold_word`: NFC, invisible characters out, Amharic
+    look-alike letters merged, case folded, edge spaces/punctuation trimmed.
+    Every word is compared in constant time; never logged. A secret word as
+    the very first message is deleted, then the language question, then the
+    welcome.
+  - After unlocking: warm welcome (`welcome`), then "Before you start"
+    (`intro`, no language line any more), both in her language; later
+    unlocks in the session show the short `menu`. Bot commands: am +
+    default English (food-themed), as before.
+  - Zebegna: the "👁 Show text" button is gone. Alerts (HTML) show the text in
+    a quote with trigger words in bold (spans merged across spaces; kept in
+    the encrypted evidence) plus type, severity, confidence, explanation and
+    a privacy line. Each alert message sent is remembered (`Guard.copies`);
+    on Remove / Keep / Restore / Keep removed every admin's copy (single or
+    batch) is edited: text gone, only "🗑 Removed by @admin — Threat, high"
+    (or kept / kept removed / restored / already gone), with the buttons
+    still valid for the new status. Send support and refused presses change
+    nothing. `hide_old_texts` (sweep every 5 min) hides the text 24 h after
+    the alert without a decision ("🕒 Text hidden after 24 hours"). Evidence
+    stays encrypted in memory for 7 days as before.
+  - `tests/test_language_alerts.py` (636 tests total).
+
 Re-run: `python -m training.load_public && python -m training.train &&
 python -m training.train_gbv && python -m training.evaluate` (or only
 `python -m training.train_gbv && python -m training.evaluate_gbv` for the GBV part).
@@ -331,16 +363,17 @@ Roadmap: Afaan Oromoo and Tigrinya.
   (e.g. > 48 h), it stays until /clear.
   Non-text forwards (photo without caption, voice) are ignored.
 - Zebegna: alert levels, alert history and evidence live in memory and
-  are wiped on restart (admins keep the Start, it is Telegram's). After
-  Remove/Keep, other admins' copies of the alert are not updated (their
-  buttons answer "Already reviewed"). Basic groups have no message links.
+  are wiped on restart (admins keep the Start, it is Telegram's); after a
+  restart old alerts are no longer edited (their text stays until the admin
+  deletes it), and their buttons answer "expired". Basic groups have no message links.
   The bot reads all messages only as an admin (or with privacy mode off in
   @BotFather). /report: the command is deleted at once, but members online
   at that moment may glimpse it; the bot needs Delete Messages to delete it.
   Non-text messages without a caption are not checked. Amharic Zebegna text
   needs native-speaker review (M4b texts too).
-- Zebegna auto-remove: alerts never quote, so admins decide Restore from
-  type, severity and explanation only. Restore posts the text only (not the
+- Zebegna alerts now contain the message text until a decision or 24 h
+  (hidden within 5 minutes of the 24 h mark); Telegram may keep earlier
+  versions on admins' devices if they copied or forwarded them. Restore posts the text only (not the
   photo/file) and as the bot, not the sender. Settings are wiped on restart
   (auto-remove back to ON).
 - M5 parts are standalone: the PDF and the referral are not yet offered in
@@ -353,6 +386,8 @@ Roadmap: Afaan Oromoo and Tigrinya.
 - Evidence PDF: emoji and scripts other than Ge'ez/Latin have no glyphs
   (blank boxes); the SHA-256 is of the UTF-8 text as Gasha received it.
   Amharic report labels are a draft (native-speaker review).
-- Show text highlighting is best effort (rules only, word by word); it
-  never changes the classification. A model-only flag has no highlights.
+- Alert highlighting is best effort (rules only, word by word); it never
+  changes the classification. A model-only flag has no highlights.
+- Gasha's language choice is held per chat in memory without a cap; it is
+  one short string per user, wiped on restart.
 - Verify EWLA 7711 answers before the demo.

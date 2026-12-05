@@ -1,5 +1,9 @@
 """Gasha bot (@QIMEMBot): recipe-bot disguise, secret menu, forward → summary.
 
+Language first: on /start, /random or the first message, a new user is asked
+for her language (አማርኛ / English); every screen after that is in her choice,
+which is kept in memory only. "🌐 ቋንቋ / Language" in the recipe menu changes it.
+
 Run: .venv/bin/python -m gasha.main
 
 Privacy: sessions live in memory only; message text is classified on arrival
@@ -42,15 +46,25 @@ def _store(context: ContextTypes.DEFAULT_TYPE) -> SessionStore:
     return context.application.bot_data[STORE]
 
 
-def _lang(s: Session, update: Update) -> str:
+def _chosen(context: ContextTypes.DEFAULT_TYPE, s: Session) -> str | None:
+    """Her language choice, or None if she has not chosen yet."""
+    return _store(context).lang_of(s.chat_id)
+
+
+def _lang(context: ContextTypes.DEFAULT_TYPE, s: Session, update: Update) -> str:
+    """Her chosen language; before she chooses, Telegram's app language."""
     user = update.effective_user
-    return disguise.disguise_lang(s.lang, user.language_code if user else None)
+    return disguise.disguise_lang(_chosen(context, s), user.language_code if user else None)
+
+
+LANG_MENU = "langmenu"  # callback: show the language question again
 
 
 def recipe_keyboard(lang: str) -> InlineKeyboardMarkup:
     rows = [[InlineKeyboardButton(disguise.recipe_title(k, lang), callback_data=f"recipe:{k}")]
             for k in disguise.RECIPE_KEYS]
     rows.append([InlineKeyboardButton(text("random_button", lang), callback_data="random")])
+    rows.append([InlineKeyboardButton(text("lang_change_button", lang), callback_data=LANG_MENU)])
     return InlineKeyboardMarkup(rows)
 
 
@@ -94,19 +108,41 @@ async def delete_secret_word(context: ContextTypes.DEFAULT_TYPE, s: Session, mes
     return True
 
 
+async def ask_language(context: ContextTypes.DEFAULT_TYPE, s: Session) -> None:
+    """The language question (both languages) with [አማርኛ] [English]."""
+    await send(context, s, flows.choose_lang(), reply_markup=lang_keyboard())
+
+
+async def open_menu(context: ContextTypes.DEFAULT_TYPE, s: Session, lang: str) -> None:
+    """After the secret word (language known): the first time in a session a
+    warm welcome, then "Before you start"; later just the short menu."""
+    if not s.intro_seen:
+        s.intro_seen = True
+        await send(context, s, flows.welcome(lang))
+        await send(context, s, flows.intro(lang))
+    else:
+        await send(context, s, text("menu", lang))
+
+
 # ---------- disguise commands ----------
 
 async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     s = _store(context).get(update.effective_chat.id)
     s.track(update.effective_message.message_id)
-    lang = _lang(s, update)
+    if _chosen(context, s) is None:
+        await ask_language(context, s)
+        return
+    lang = _lang(context, s, update)
     await send(context, s, text("recipe_menu", lang), reply_markup=recipe_keyboard(lang))
 
 
 async def cmd_random(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     s = _store(context).get(update.effective_chat.id)
     s.track(update.effective_message.message_id)
-    await send(context, s, disguise.random_recipe(_lang(s, update)))
+    if _chosen(context, s) is None:
+        await ask_language(context, s)
+        return
+    await send(context, s, disguise.random_recipe(_lang(context, s, update)))
 
 
 async def cmd_clear(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -115,7 +151,7 @@ async def cmd_clear(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     chat_id = update.effective_chat.id
     s = store.get(chat_id)
     s.track(update.effective_message.message_id)
-    lang = _lang(s, update)
+    lang = _lang(context, s, update)
     ids = list(s.message_ids)
     store.wipe(chat_id)
     await delete_all(context, chat_id, ids)
@@ -139,14 +175,17 @@ async def on_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
         # Delete her secret-word message at once, so it is not left on screen
         # (bots may delete incoming private messages < 48 h old; best effort).
         await delete_secret_word(context, s, msg.message_id)
-        if not s.intro_seen:
-            await send(context, s, flows.intro(), reply_markup=lang_keyboard())
+        if _chosen(context, s) is None:
+            await ask_language(context, s)  # welcome follows her choice
         else:
-            await send(context, s, text("menu", _lang(s, update)))
+            await open_menu(context, s, _lang(context, s, update))
         return
 
     if action == disguise.RECIPE:
-        await send(context, s, disguise.random_recipe(_lang(s, update)))
+        if _chosen(context, s) is None:
+            await ask_language(context, s)  # first message from a new user
+        else:
+            await send(context, s, disguise.random_recipe(_lang(context, s, update)))
         return
 
     # COLLECT: classify now, keep only the result, never the text.
@@ -159,7 +198,7 @@ async def on_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
     s.add_result(result)
     if not s.ack_sent:
         s.ack_sent = True
-        lang = _lang(s, update)
+        lang = _lang(context, s, update)
         await send(context, s, text("ack", lang), reply_markup=done_keyboard(lang))
     schedule_summary(context, s, update)
 
@@ -167,7 +206,7 @@ async def on_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
 def schedule_summary(context: ContextTypes.DEFAULT_TYPE, s: Session, update: Update) -> None:
     """(Re)start the 4-second quiet timer."""
     s.cancel_timer()
-    lang = _lang(s, update)
+    lang = _lang(context, s, update)
 
     async def later() -> None:
         await asyncio.sleep(BATCH_WAIT)
@@ -191,7 +230,7 @@ async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     q = update.callback_query
     s = _store(context).get(update.effective_chat.id)
     data = q.data or ""
-    lang = _lang(s, update)
+    lang = _lang(context, s, update)
 
     if data.startswith("recipe:") and data[7:] in disguise.RECIPE_KEYS:
         await q.answer()
@@ -199,10 +238,12 @@ async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     elif data == "random":
         await q.answer()
         await send(context, s, disguise.random_recipe(lang))
-    elif data.startswith("lang:") and data[5:] in LANGS and s.unlocked:
+    elif data.startswith("lang:") and data[5:] in LANGS:
         await q.answer()
-        s.lang, s.intro_seen = data[5:], True
-        await with_retry(q.edit_message_text, text("menu", s.lang), log=log)
+        await on_language(context, s, q, data[5:])
+    elif data == LANG_MENU:
+        await q.answer()
+        await ask_language(context, s)
     elif data == "done" and s.unlocked:
         if not s.pending:
             await q.answer(text("nothing_pending", lang))
@@ -212,6 +253,23 @@ async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         await send_summary(context, s, lang)
     else:
         await q.answer()
+
+
+async def on_language(context: ContextTypes.DEFAULT_TYPE, s: Session, q, lang: str) -> None:
+    """She picked a language: remember it (memory only), turn the question
+    into the next screen in that language. Unlocked: the welcome and "Before
+    you start" (first time in this session) or the menu; otherwise the
+    recipe menu."""
+    _store(context).set_lang(s.chat_id, lang)
+    if s.unlocked and not s.intro_seen:
+        s.intro_seen = True
+        await with_retry(q.edit_message_text, flows.welcome(lang), log=log)
+        await send(context, s, flows.intro(lang))
+    elif s.unlocked:
+        await with_retry(q.edit_message_text, text("menu", lang), log=log)
+    else:
+        await with_retry(q.edit_message_text, text("recipe_menu", lang),
+                         reply_markup=recipe_keyboard(lang), log=log)
 
 
 # TimedOut/NetworkError -> one-line WARNING, anything else ERROR; error type only,
@@ -247,7 +305,7 @@ ALLOWED_UPDATES = [Update.MESSAGE, Update.CALLBACK_QUERY]
 def build_app(token: str, secret: str, handoff: HandoffStore | None = None) -> Application:
     app = application_builder(token).post_init(post_init).post_shutdown(post_shutdown).build()
     app.bot_data[STORE] = SessionStore()
-    app.bot_data[SECRET] = secret
+    app.bot_data[SECRET] = disguise.parse_secrets(secret)  # folded; never logged
     app.bot_data[HANDOFF] = handoff if handoff is not None else default_store()
     private = filters.ChatType.PRIVATE
     app.add_handler(CommandHandler("start", cmd_start, filters=private))

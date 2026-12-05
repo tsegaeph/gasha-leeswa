@@ -22,11 +22,13 @@ def require_token(var: str, bot_name: str, env_path: Path = ENV_PATH) -> str:
 
 
 def require_secret(var: str = "SECRET_WORD", env_path: Path = ENV_PATH) -> str:
-    """Load .env and return the secret word in `var` (never printed or logged)."""
+    """Load .env and return `var` (never printed or logged): one secret word,
+    or several separated by commas ("berbere,በርበሬ")."""
     load_dotenv(env_path)
     secret = os.getenv(var, "").strip()
-    if not secret or secret.startswith("replace-with"):
-        sys.exit(f"Error: {var} is not set. Put a secret word in {var} in .env.")
+    if not any(w.strip() for w in secret.split(",")) or secret.startswith("replace-with"):
+        sys.exit(f"Error: {var} is not set. Put one or more secret words "
+                 f"(comma-separated) in {var} in .env.")
     return secret
 
 

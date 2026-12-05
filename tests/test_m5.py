@@ -172,78 +172,12 @@ def test_highlights_empty_when_safe():
 
 def test_bold_spans_escape_and_merge():
     out = alerts.bold_spans("a <b> kill & x", [(6, 10), (4, 5), (7, 9)])
-    assert out == "a &lt;b<b>&gt;</b> <b>kill</b> &amp; x"
+    assert out == "a &lt;b<b>&gt; kill</b> &amp; x"  # only a space apart: one run
+    assert alerts.bold_spans("kill, then go", [(0, 4), (11, 13)]) == "<b>kill</b>, then <b>go</b>"
 
 
-@pytest.mark.parametrize("lang", LANGS)
-def test_every_abuse_rule_has_a_plain_name(lang):
-    for reason in (*rules.ABUSE_REASONS, "type_model", "model_score"):
-        assert text(f"zebegna.rule_names.{reason}", lang)
-    assert alerts.rule_names(["threat_verb", "negated_threat"], lang) == \
-        text("zebegna.rule_names.threat_verb", lang)
-
-
-def test_show_button_on_every_alert():
-    for removed in (False, True):
-        kb = alerts.alert_keyboard("abc", "en", removed=removed).inline_keyboard
-        assert [b.callback_data for b in kb[1]] == ["zb:txt:abc"]
-        assert kb[1][0].text == "👁 Show text"
-    rows = alerts.batch_keyboard([("e1", False), ("e2", True)], "en").inline_keyboard
-    assert [b.callback_data for b in rows[1]][-1] == "zb:txt:e2"
-    assert alerts.parse_callback("zb:txt:abc") == ("txt", "abc")
-
-
-def test_show_text_sends_privately_with_bold_and_deletes_after_60s():
-    g, bot = guard(), FakeBot(started=(ADMIN,))
-    g.show_ttl = 0.02
-    body = "nege egelshalehu <script>"
-    run(g.flag(bot, msg(3, body=body), UNSURE))
-    eid = g.evidence.find(GROUP, 3)
-
-    async def go():
-        reply = await g.on_action(bot, user(ADMIN), alerts.SHOW, eid, "en")
-        assert reply is None
-        shown, shown_id = bot.to(ADMIN)[-1], 1000 + len(bot.sent)
-        assert (ADMIN, shown_id) not in bot.deleted
-        await asyncio.sleep(0.1)
-        return shown, shown_id
-
-    (html_text, kw), shown_id = run(go())
-    assert (ADMIN, shown_id) in bot.deleted  # deleted after show_ttl
-    assert kw["parse_mode"] == "HTML"
-    assert "<b>egelshalehu</b>" in html_text and "&lt;script&gt;" in html_text
-    assert "Test group" in html_text and "60 seconds" in html_text
-    # UNSURE's stored reason (sexual_words) in plain words, Amharic and English
-    assert text("zebegna.rule_names.sexual_words", "am") in html_text
-    assert text("zebegna.rule_names.sexual_words", "en") in html_text
-    assert g.evidence.meta(eid).status == "pending"  # showing changes nothing
-    assert alerts.SHOW_SECONDS == 60
-
-
-def test_show_text_admin_only_and_expired():
-    g, bot = guard(), FakeBot(started=(ADMIN, MEMBER))
-    run(g.flag(bot, msg(3), UNSURE))
-    eid = g.evidence.find(GROUP, 3)
-    n = len(bot.sent)
-    assert run(g.on_action(bot, user(MEMBER), alerts.SHOW, eid, "en")) == \
-        text("zebegna.button.not_admin", "en")
-    assert run(g.on_action(bot, user(ADMIN), alerts.SHOW, "nope", "en")) == \
-        text("zebegna.button.expired", "en")
-    assert len(bot.sent) == n  # nothing sent
-
-
-def test_show_text_send_failure():
-    g, bot = guard(), FakeBot(started=(ADMIN,))
-    run(g.flag(bot, msg(3), UNSURE))
-    eid = g.evidence.find(GROUP, 3)
-    bot.started = set()  # admin blocked the bot meanwhile
-    assert run(g.on_action(bot, user(ADMIN), alerts.SHOW, eid, "en")) == text("zebegna.show.failed", "en")
-
-
-def test_show_text_long_message_is_cut():
-    body = "egelshalehu " + "x" * 5000
-    out = alerts.show_text(body, [(0, 11)], ["threat_verb"], "G", "en")
-    assert out.count("x") < 4000 and text("zebegna.show.cut", "en") in out
+# (The "👁 Show text" button was replaced by the text inside the alert itself:
+# see tests/test_language_alerts.py.)
 
 
 # ---------- 5. Evidence PDF ----------

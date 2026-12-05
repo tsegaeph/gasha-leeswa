@@ -16,9 +16,12 @@ and sends a private alert to each group admin who has pressed Start.
   Messages right, or for messages over 48 h old, it falls back to alert-only
   and says so in the alert.
 - Unsure cases stay in the group: [🗑 Remove] [✅ Keep] [💜 Send support].
-- Every alert also has [👁 Show text] (admins of that group only): the text
-  is sent privately to that admin with the trigger words in bold and the
-  rule names in plain words (am + en), and deleted after 60 seconds.
+- Alerts show the message text (trigger words in bold) with the type,
+  severity, confidence and explanation. As soon as one admin presses Remove /
+  Keep / Restore / Keep removed, every admin's copy of the alert is edited:
+  the text disappears and only the decision remains ("🗑 Removed by @admin —
+  threat, high"). Without a decision the text disappears after 24 hours
+  (checked at every sweep). The evidence stays encrypted in memory (7 days).
 - /report is private: the command is deleted at once and the reporter gets a
   private confirmation (or a neutral group line that deletes itself).
 
@@ -32,6 +35,7 @@ import functools
 import logging
 import os
 import time
+from dataclasses import dataclass
 from datetime import datetime
 
 from telegram import (BotCommand, BotCommandScopeAllChatAdministrators,
@@ -57,7 +61,7 @@ from zebegna.moderation import (DEFAULT_AUTO_REMOVE, DEFAULT_LEVEL, DEFAULT_REMO
 log = logging.getLogger("zebegna")
 
 GUARD = "guard"
-SWEEP_EVERY = 600  # seconds between evidence / handoff expiry sweeps
+SWEEP_EVERY = 300  # seconds between sweeps: evidence / handoff expiry, 24 h alert-text hiding
 ADMIN_STATUSES = (ChatMember.ADMINISTRATOR, ChatMember.OWNER)
 ALLOWED_UPDATES = [Update.MESSAGE, Update.EDITED_MESSAGE, Update.CALLBACK_QUERY]
 
@@ -82,6 +86,34 @@ def _is_group(chat) -> bool:
     return chat is not None and chat.type in (ChatType.GROUP, ChatType.SUPERGROUP)
 
 
+def display_name(user) -> str:
+    """"@username", else the first name, else the user id."""
+    username = getattr(user, "username", None)
+    return f"@{username}" if username else (getattr(user, "first_name", None) or str(user.id))
+
+
+@dataclass
+class AlertInfo:
+    """What an alert needs besides the encrypted evidence (no message text)."""
+    link: str | None
+    created: float
+    reported: bool = False
+    problem: str | None = None  # serious case Zebegna could not delete
+    hidden: bool = False  # text hidden after TEXT_HIDE_AFTER without a decision
+    decision: str | None = None  # alerts.DECISIONS key once an admin decided
+    name: str | None = None  # who decided
+
+
+@dataclass(eq=False)
+class AlertCopy:
+    """One alert message as sent to one admin (single alert or batch)."""
+    admin_id: int
+    message_id: int
+    lang: str
+    eids: tuple[str, ...]
+    batch: bool = False
+
+
 class Guard:
     """Zebegna's state (all in memory) and the logic behind the handlers.
     Every Telegram call goes through `bot`, so tests can pass a fake bot."""
@@ -96,13 +128,15 @@ class Guard:
         self.clock = clock
         self.batch_wait = batch_wait
         self.report_ttl = REPORT_NOTE_TTL
-        self.show_ttl = float(alerts.SHOW_SECONDS)
+        self.text_ttl = float(alerts.TEXT_HIDE_AFTER)
+        self.alert_info: dict[str, AlertInfo] = {}  # evidence id -> alert details
+        self.copies: dict[str, list[AlertCopy]] = {}  # evidence id -> alert messages sent
         self.removed_notice = Cooldown(every=REMOVED_NOTE_EVERY)
         # Per-group settings (wiped on restart).
         self.levels: dict[int, str] = {}  # chat id -> alert level
         self.auto_removes: dict[int, bool] = {}  # chat id -> auto-remove serious cases
         self.removed_notes: dict[int, bool] = {}  # chat id -> neutral line after a removal
-        self.batches: dict[int, list[tuple[str, str | None]]] = {}  # chat id -> [(eid, link)]
+        self.batches: dict[int, list[str]] = {}  # chat id -> queued evidence ids
         self.batch_tasks: dict[int, asyncio.Task] = {}
         self.tasks: set[asyncio.Task] = set()  # delayed deletions of our own group lines
 
@@ -150,34 +184,36 @@ class Guard:
         if self.evidence.find(chat.id, msg.message_id):
             return DUPLICATE  # one alert per message
         sender = msg.from_user
+        body = msg.text or msg.caption or ""
+        # Trigger-word spans for the alert (only for flagged messages: costly).
+        spans = (await asyncio.to_thread(functools.partial(
+            classify, body, context="zebegna", highlights=True))).get("highlights") or []
         eid = self.evidence.add(
-            text=msg.text or msg.caption or "", sender_id=sender.id if sender else None,
+            text=body, sender_id=sender.id if sender else None,
             sender_username=sender.username if sender else None, chat_id=chat.id,
             chat_title=chat.title, message_id=msg.message_id, sent_at=msg.date, result=result,
-            media=not msg.text)
+            media=not msg.text, highlights=spans)
         link = message_link(chat.id, getattr(chat, "username", None), msg.message_id)
+        info = self.alert_info[eid] = AlertInfo(link=link, created=self.clock(), reported=forced)
 
         removed, problem = False, None
         if self.auto_remove(chat.id) and should_auto_remove(result):
             problem = await self._auto_remove(bot, eid, chat.id, msg.message_id, msg.date)
             removed = problem is None
+            info.problem = problem
             if removed:
                 await self.post_removed_note(bot, chat.id)
         log.info("flagged a message in a group: %s %s%s", result["severity"], result["gbv_types"],
                  " (removed automatically)" if removed else "")
 
         if self.limiter.submit(chat.id) == AlertLimiter.BATCH:
-            self.batches.setdefault(chat.id, []).append((eid, link))
+            self.batches.setdefault(chat.id, []).append(eid)
             if chat.id not in self.batch_tasks:
                 self.batch_tasks[chat.id] = asyncio.create_task(self._flush_later(bot, chat.id))
             return BATCHED
 
         async def send(admin_id: int, lang: str):
-            return await with_retry(
-                bot.send_message, admin_id,
-                alerts.alert_text(result, chat.title, link, lang, reported=forced,
-                                  removed=removed, auto_problem=problem),
-                reply_markup=alerts.alert_keyboard(eid, lang, removed=removed), log=log)
+            await self._send_copy(bot, AlertCopy(admin_id, 0, lang, (eid,)))
 
         reached = await self._to_admins(bot, chat.id, send)
         if reached == 0:
@@ -267,28 +303,106 @@ class Guard:
     async def flush(self, bot, chat_id: int) -> int:
         """Send the queued alerts of a group as batch messages. Returns admins reached."""
         self.batch_tasks.pop(chat_id, None)
-        queued = [(eid, link) for eid, link in self.batches.pop(chat_id, [])
-                  if self.evidence.meta(eid) is not None]
+        queued = [eid for eid in self.batches.pop(chat_id, []) if self.evidence.meta(eid) is not None]
         if not queued:
             return 0
-        records = {eid: self.evidence.get(eid) for eid, _ in queued}
-        title = next(iter(records.values()))["group"]["title"]
         reached = 0
         for i in range(0, len(queued), alerts.BATCH_MAX):
-            chunk = queued[i:i + alerts.BATCH_MAX]
-            removed = {eid: self.evidence.meta(eid).status == AUTO_REMOVED for eid, _ in chunk}
-            items = [(records[eid]["result"], link, removed[eid]) for eid, link in chunk]
-            rows = [(eid, removed[eid]) for eid, _ in chunk]
+            chunk = tuple(queued[i:i + alerts.BATCH_MAX])
 
-            async def send(admin_id: int, lang: str, items=items, rows=rows):
-                return await with_retry(bot.send_message, admin_id,
-                                        alerts.batch_text(items, title, lang),
-                                        reply_markup=alerts.batch_keyboard(rows, lang), log=log)
+            async def send(admin_id: int, lang: str, chunk=chunk):
+                await self._send_copy(bot, AlertCopy(admin_id, 0, lang, chunk, batch=True))
 
             reached = max(reached, await self._to_admins(bot, chat_id, send))
         if reached == 0:
             await self.post_notice(bot, chat_id)
         return reached
+
+    # ---------- alert messages: render, send, edit ----------
+
+    def _item(self, eid: str) -> alerts.BatchItem | None:
+        """One flagged message as an alert shows it now: the text only while
+        no admin has decided and it is less than `text_ttl` old."""
+        meta, record, info = self.evidence.meta(eid), self.evidence.get(eid), self.alert_info.get(eid)
+        if meta is None or record is None or info is None:
+            return None
+        if meta.status in alerts.UNDECIDED and not info.hidden:
+            return alerts.BatchItem(record["result"], info.link, meta.status, record["text"],
+                                    tuple(tuple(x) for x in record.get("highlights") or ()))
+        return alerts.BatchItem(record["result"], info.link, meta.status,
+                                decision=info.decision or "hidden", name=info.name)
+
+    def render(self, copy: AlertCopy):
+        """(HTML text, keyboard) of an alert message, or None if its evidence
+        has expired."""
+        items = [self._item(eid) for eid in copy.eids]
+        if not items or any(it is None for it in items):
+            return None
+        title = (self.evidence.get(copy.eids[0]) or {}).get("group", {}).get("title")
+        if copy.batch:
+            return (alerts.batch_text(items, title, copy.lang),
+                    alerts.batch_keyboard([(e, it.status) for e, it in zip(copy.eids, items)],
+                                          copy.lang))
+        (eid,), (it,) = copy.eids, items
+        info = self.alert_info[eid]
+        if it.body is None:
+            body = alerts.decided_text(it.result, title, it.decision, it.name, copy.lang)
+        else:
+            body = alerts.alert_text(it.result, title, it.link, copy.lang, body=it.body,
+                                     spans=it.spans, reported=info.reported,
+                                     removed=it.status == AUTO_REMOVED, auto_problem=info.problem)
+        return body, alerts.alert_keyboard(eid, copy.lang, it.status)
+
+    async def _send_copy(self, bot, copy: AlertCopy) -> None:
+        """Send an alert to one admin and remember the message, so it can be
+        edited when an admin decides. Raises Forbidden / BadRequest if the
+        admin has not pressed Start."""
+        rendered = self.render(copy)
+        if rendered is None:
+            return
+        body, keyboard = rendered
+        sent = await with_retry(bot.send_message, copy.admin_id, body, parse_mode="HTML",
+                                reply_markup=keyboard, log=log)
+        copy.message_id = sent.message_id
+        for eid in copy.eids:
+            self.copies.setdefault(eid, []).append(copy)
+
+    async def refresh(self, bot, eid: str) -> int:
+        """Edit every admin's alert that shows this message (single or batch).
+        Returns how many were edited."""
+        edited = 0
+        for copy in list(self.copies.get(eid, [])):
+            rendered = self.render(copy)
+            if rendered is None:
+                continue
+            body, keyboard = rendered
+            try:
+                await with_retry(bot.edit_message_text, body, chat_id=copy.admin_id,
+                                 message_id=copy.message_id, parse_mode="HTML",
+                                 reply_markup=keyboard, log=log)
+                edited += 1
+            except TelegramError as e:  # e.g. "message is not modified", chat deleted
+                log.info("alert not edited: %s", type(e).__name__)
+        return edited
+
+    def _decided(self, eid: str, decision: str, user) -> None:
+        info = self.alert_info.get(eid)
+        if info is not None:
+            info.decision, info.name = decision, display_name(user)
+
+    async def hide_old_texts(self, bot) -> int:
+        """Take the text out of alerts older than `text_ttl` that nobody has
+        decided on. Returns how many messages were hidden."""
+        now, hidden = self.clock(), 0
+        for eid, info in list(self.alert_info.items()):
+            if info.hidden or now - info.created < self.text_ttl:
+                continue
+            info.hidden = True
+            meta = self.evidence.meta(eid)
+            if meta is not None and meta.status in alerts.UNDECIDED:
+                hidden += 1
+                await self.refresh(bot, eid)
+        return hidden
 
     # ---------- buttons ----------
 
@@ -299,15 +413,24 @@ class Guard:
             return False
         return member.status in ADMIN_STATUSES
 
-    async def on_action(self, bot, user, action: str, eid: str, lang: str) -> str | None:
-        """An alert button pressed by `user`. Returns the reply text, or None
-        when the answer was already sent (Show text)."""
+    async def on_action(self, bot, user, action: str, eid: str, lang: str) -> str:
+        """An alert button pressed by `user`. Returns the reply text. When the
+        review status changes (a decision), every admin's alert is edited so
+        the text disappears and only the decision remains."""
         meta = self.evidence.meta(eid)
         if meta is None:
             return t("button.expired", lang)
         if not await self.is_admin(bot, meta.chat_id, user.id):
             return t("button.not_admin", lang)
-        name = user.first_name or str(user.id)
+        before = meta.status
+        reply = await self._act(bot, user, action, eid, meta, lang)
+        after = self.evidence.meta(eid)
+        if after is not None and after.status != before:
+            await self.refresh(bot, eid)
+        return reply
+
+    async def _act(self, bot, user, action: str, eid: str, meta, lang: str) -> str:
+        name = display_name(user)
 
         def already() -> str:
             return t("button.already", lang, status=t(f"reviewed.{meta.status}", lang))
@@ -316,6 +439,7 @@ class Guard:
             if meta.status != PENDING:
                 return already()
             self.evidence.set_status(eid, KEPT, user.id)
+            self._decided(eid, "kept", user)
             return t("button.kept", lang, name=name)
 
         if action == alerts.REMOVE:
@@ -326,6 +450,7 @@ class Guard:
         if action == alerts.KEEP_REMOVED:
             if meta.status == AUTO_REMOVED:
                 self.evidence.set_status(eid, REMOVED, user.id)
+                self._decided(eid, "kept_removed", user)
                 return t("button.kept_removed", lang, name=name)
             if meta.status in (PENDING, KEPT):
                 return t("button.not_removed", lang)
@@ -341,31 +466,7 @@ class Guard:
         if action == alerts.SUPPORT:
             code = self.handoff.create(eid)
             return t("button.support", lang, link=handoff_link(code))
-
-        if action == alerts.SHOW:
-            return await self._show_text(bot, eid, user, lang)
         return t("button.expired", lang)
-
-    async def _show_text(self, bot, eid: str, user, lang: str) -> str | None:
-        """Send the flagged text privately to this admin (trigger words in
-        bold, rule names in am + en), then delete it after `show_ttl` s."""
-        record = self.evidence.get(eid)
-        if record is None:
-            return t("button.expired", lang)
-        body = record["text"]
-        # Spans only; the stored result keeps the reasons the alert was based on.
-        fresh = await asyncio.to_thread(
-            functools.partial(classify, body, context="zebegna", highlights=True))
-        reasons = (record.get("result") or {}).get("reasons") or fresh["reasons"]
-        html_text = alerts.show_text(body, fresh.get("highlights"), reasons,
-                                     (record.get("group") or {}).get("title"), lang)
-        try:
-            sent = await with_retry(bot.send_message, user.id, html_text, parse_mode="HTML", log=log)
-        except TelegramError as e:
-            log.info("show text not sent: %s", type(e).__name__)
-            return t("show.failed", lang)
-        self._later(self._delete_after(bot, user.id, sent.message_id, self.show_ttl))
-        return None
 
     async def _restore(self, bot, eid: str, meta, user, name: str, lang: str) -> str:
         """Re-post the saved text in the group as the bot (bots cannot
@@ -391,6 +492,7 @@ class Guard:
             log.warning("restore failed: %s", type(e).__name__)
             return t("button.restore_failed", lang)
         self.evidence.set_status(eid, RESTORED, user.id)
+        self._decided(eid, "restored", user)
         reply = t("button.restored", lang, name=name)
         if record.get("media"):
             reply += "\n" + t("button.restored_media", lang)
@@ -407,10 +509,12 @@ class Guard:
             msg = str(e).lower()
             if "not found" in msg:
                 self.evidence.set_status(eid, REMOVED, user.id)
+                self._decided(eid, "gone", user)
                 return t("button.gone", lang)
             log.warning("delete failed: %s", type(e).__name__)
             return t("button.failed", lang)
         self.evidence.set_status(eid, REMOVED, user.id)
+        self._decided(eid, "removed", user)
         return t("button.removed", lang, name=name)
 
     # ---------- commands ----------
@@ -479,8 +583,13 @@ class Guard:
                  + (t("auto_needs_right", lang) if auto and not can_delete else ""))
 
     def sweep(self) -> None:
+        """Drop expired evidence, handoff codes and the alert details of
+        evidence that is gone."""
         self.evidence.expire()
         self.handoff.expire()
+        for eid in [e for e in self.alert_info if self.evidence.meta(e) is None]:
+            self.alert_info.pop(eid, None)
+            self.copies.pop(eid, None)
 
 
 # ---------- handlers ----------
@@ -578,9 +687,6 @@ async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         return
 
     reply = await guard.on_action(context.bot, q.from_user, action, arg, lang)
-    if reply is None:  # Show text: already sent privately
-        await q.answer(t("show.toast", lang, seconds=alerts.SHOW_SECONDS))
-        return
     await q.answer()
     await with_retry(context.bot.send_message, q.from_user.id, reply,
                      reply_to_message_id=q.message.message_id if q.message else None, log=log)
@@ -608,7 +714,12 @@ async def post_init(app: Application) -> None:
     async def sweep() -> None:
         while True:
             await asyncio.sleep(SWEEP_EVERY)
-            app.bot_data[GUARD].sweep()
+            guard = app.bot_data[GUARD]
+            guard.sweep()
+            try:
+                await guard.hide_old_texts(app.bot)  # alert text out after 24 h
+            except TelegramError as e:
+                log.warning("hiding old alert texts failed: %s", type(e).__name__)
 
     app.bot_data["sweeper"] = asyncio.create_task(sweep())
 

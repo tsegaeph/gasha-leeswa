@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import hmac
 import random
-import unicodedata
+from collections.abc import Iterable
 
+from engine.normalize import fold_word
 from shared.content import LANGS, get, text
 
 RECIPE_KEYS = ("shiro", "misir", "firfir", "kitfo", "genfo")
@@ -15,19 +16,34 @@ UNLOCK = "unlock"    # secret word: open (or re-show) the real menu
 RECIPE = "recipe"    # disguise: answer with a recipe
 COLLECT = "collect"  # real menu open: collect for analysis
 
-
-def _norm(s: str) -> str:
-    return unicodedata.normalize("NFC", s).strip().casefold()
+Secrets = str | Iterable[str] | None
 
 
-def is_secret(message: str | None, secret: str | None) -> bool:
-    """Case-insensitive, constant-time comparison with the secret word."""
-    if not message or not secret or not secret.strip():
+def parse_secrets(value: Secrets) -> tuple[str, ...]:
+    """SECRET_WORD may hold several words separated by commas ("berbere,በርበሬ").
+    Returns them folded (engine.normalize.fold_word), empty ones dropped."""
+    if not value:
+        return ()
+    words = value.split(",") if isinstance(value, str) else value
+    return tuple(dict.fromkeys(f for f in (fold_word(w) for w in words) if f))
+
+
+def is_secret(message: str | None, secrets: Secrets) -> bool:
+    """True if `message` is one of the secret words, compared after folding:
+    Latin case-insensitive and trimmed; Ge'ez with the Amharic look-alike
+    letters merged (ሐ/ኀ/ሀ, ሠ/ሰ, ዐ/አ, ፀ/ጸ). Every word is compared in
+    constant time, without stopping at the first match."""
+    words = parse_secrets(secrets)
+    if not message or not words:
         return False
-    return hmac.compare_digest(_norm(message).encode(), _norm(secret).encode())
+    got = fold_word(message).encode()
+    if not got:
+        return False
+    hits = [hmac.compare_digest(got, w.encode()) for w in words]
+    return any(hits)
 
 
-def route(message: str | None, secret: str | None, unlocked: bool,
+def route(message: str | None, secret: Secrets, unlocked: bool,
           forwarded: bool = False) -> str:
     """Decide what to do with a message. A forwarded message never unlocks."""
     if not forwarded and is_secret(message, secret):
