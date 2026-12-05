@@ -14,3 +14,17 @@ models/gbv_transformer/
 *.swp
 *.swo
 *~
+
+# secrets and local settings
+.env.*
+!.env.example
+.vscode/
+.claude/settings.local.json
+
+# logs
+*.log
+
+# downloaded public dataset (re-create: python -m training.load_public && python -m training.train)
+data/processed/public.csv
+data/processed/public_meta.json
+data/processed/split_*.csv
