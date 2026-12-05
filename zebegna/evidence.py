@@ -83,7 +83,7 @@ class EvidenceStore:
     def add(self, *, text: str, sender_id: int | None, sender_username: str | None,
             chat_id: int, chat_title: str | None, message_id: int,
             sent_at: datetime | None, result: dict, media: bool = False,
-            highlights=None) -> str:
+            highlights=None, sender_first_name: str | None = None) -> str:
         """Encrypt and keep one flagged message; return its evidence id."""
         eid = secrets.token_urlsafe(9)
         while eid in self._tokens:
@@ -91,7 +91,8 @@ class EvidenceStore:
         record = {
             "text": text,
             "sha256": sha256(text),
-            "sender": {"id": sender_id, "username": sender_username},
+            # first_name: for the ⛔ Ban announcement when there is no @username
+            "sender": {"id": sender_id, "username": sender_username, "first_name": sender_first_name},
             "group": {"id": chat_id, "title": chat_title},
             "message_id": message_id,
             "time": sent_at.isoformat() if sent_at else None,

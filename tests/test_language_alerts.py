@@ -404,7 +404,7 @@ def test_alert_to_every_admin_shows_text():
         assert kw["parse_mode"] == "HTML" and "send nudes" in body.replace("<b>", "").replace("</b>", "")
         assert "<b>" in body  # trigger words in bold
         assert text("types.sexual_harassment.name", "en") in body and "EN-EXPLAIN" in body
-        assert len(kw["reply_markup"].inline_keyboard) == 1
+        assert len(kw["reply_markup"].inline_keyboard) == 3
 
 
 def ev(key, lang="en", name="@boss", time="16:46"):
@@ -461,8 +461,8 @@ def test_restore_and_keep_removed_hide_text():
         assert len(bot.edits) == 2
         for _, _, body, kw in bot.edits:
             assert "kill" not in body and ev(event) in body
-        actions = [b.callback_data.split(":")[1] for b in kw["reply_markup"].inline_keyboard[0]]
-        assert actions == (["sup"] if event == "restored" else ["rs", "sup"])
+        actions = [b.callback_data.split(":")[1] for row in kw["reply_markup"].inline_keyboard for b in row]
+        assert actions == (["ban", "sup"] if event == "restored" else ["rs", "ban", "sup"])
 
 
 def test_support_is_recorded_but_keeps_text():
@@ -474,7 +474,7 @@ def test_support_is_recorded_but_keeps_text():
     for _, _, body, kw in bot.edits:
         assert ev("support") in body and "<blockquote>" in body  # text still there
         assert [b.callback_data.split(":")[1] for b in kw["reply_markup"].inline_keyboard[0]] == \
-            ["rm", "keep", "sup"]
+            ["rm", "keep"]
 
 
 def test_refused_presses_do_not_edit():
@@ -500,7 +500,7 @@ def test_later_decision_updates_again_and_keeps_history():
     body, kw = bot.edits[-1][2], bot.edits[-1][3]
     assert ev("kept") in body and ev("removed", name="@other") in body
     assert body.index(ev("kept")) < body.index(ev("removed", name="@other"))
-    assert [b.callback_data.split(":")[1] for b in kw["reply_markup"].inline_keyboard[0]] == ["rs", "sup"]
+    assert [b.callback_data.split(":")[1] for b in kw["reply_markup"].inline_keyboard[0]] == ["rs"]
 
 
 def test_amharic_admin_gets_amharic_event():
@@ -578,8 +578,8 @@ def test_batch_shows_texts_and_hides_only_the_decided_one():
     assert "you stupid girl" not in edited and "or else" in edited  # only item 1 hidden
     assert edited.count("<blockquote>") == 1
     rows = batch_edits[-1][3]["reply_markup"].inline_keyboard
-    assert [b.callback_data.split(":")[1] for b in rows[0]] == ["rs", "sup"]
-    assert [b.callback_data.split(":")[1] for b in rows[1]] == ["rm", "keep", "sup"]
+    assert [b.callback_data.split(":")[1] for b in rows[0]] == ["rs", "ban", "sup"]
+    assert [b.callback_data.split(":")[1] for b in rows[1]] == ["rm", "keep", "ban", "sup"]
 
 
 def test_edit_failure_is_tolerated():

@@ -1,11 +1,16 @@
 """Private admin alerts: text and buttons (HTML, parse_mode="HTML").
 
-Buttons depend on the review status of the message:
-  pending (left in the group):      [🗑 Remove] [✅ Keep] [💜 Help the targeted woman]
-  auto_removed (serious, removed):  [↩️ Restore] [✅ Keep removed] [💜 Help the targeted woman]
-  kept:                             [🗑 Remove] [💜 Help the targeted woman]
-  removed:                          [↩️ Restore] [💜 Help the targeted woman]
-  restored:                         [💜 Help the targeted woman]
+Buttons: a row of decisions that depends on the review status, then a row
+for the sender, then help:
+  pending (left in the group):      [🗑 Remove] [✅ Keep]
+  auto_removed (serious, removed):  [↩️ Restore] [✅ Keep removed]
+  kept:                             [🗑 Remove]
+  removed:                          [↩️ Restore]
+  restored:                         (none)
+  then [⛔ Ban] ([🔓 Unban] once the sender is banned)
+  then [💜 Help the targeted woman]
+⛔ Ban asks first, in a new message: [📢 Ban and announce] [🔕 Ban silently]
+[✖️ Cancel].
 
 While nobody has decided, an alert shows the message text (trigger words in
 bold), the GBV types, severity, confidence, the engine's explanation and a
@@ -30,22 +35,26 @@ from zebegna.moderation import possible_concern
 # Callback data: "zb:<action>:<evidence id>" (well under Telegram's 64 bytes).
 PREFIX = "zb"
 REMOVE, KEEP, SUPPORT, RESTORE, KEEP_REMOVED = "rm", "keep", "sup", "rs", "kr"
+BAN, UNBAN = "ban", "unban"
+BAN_ANNOUNCE, BAN_SILENT, BAN_CANCEL = "bana", "bans", "banc"  # the ⛔ Ban confirmation
+CONFIRM = (BAN_ANNOUNCE, BAN_SILENT, BAN_CANCEL)  # pressed on the confirmation message
 LEVEL, TOGGLE = "lvl", "tog"  # /settings buttons
-ACTIONS = (REMOVE, KEEP, SUPPORT, RESTORE, KEEP_REMOVED)
-STATUS_ACTIONS = {
-    PENDING: (REMOVE, KEEP, SUPPORT),
-    AUTO_REMOVED: (RESTORE, KEEP_REMOVED, SUPPORT),
-    KEPT: (REMOVE, SUPPORT),
-    REMOVED: (RESTORE, SUPPORT),
-    RESTORED: (SUPPORT,),
+ACTIONS = (REMOVE, KEEP, SUPPORT, RESTORE, KEEP_REMOVED, BAN, UNBAN, *CONFIRM)
+STATUS_ACTIONS = {  # decisions offered for each review status
+    PENDING: (REMOVE, KEEP),
+    AUTO_REMOVED: (RESTORE, KEEP_REMOVED),
+    KEPT: (REMOVE,),
+    REMOVED: (RESTORE,),
+    RESTORED: (),
 }
 UNDECIDED = (PENDING, AUTO_REMOVED)  # no admin decision yet: the text may be shown
 _BUTTON = {REMOVE: "remove", KEEP: "keep", SUPPORT: "support", RESTORE: "restore",
-           KEEP_REMOVED: "keep_removed"}
+           KEEP_REMOVED: "keep_removed", BAN: "ban", UNBAN: "unban"}
 # Admin actions recorded in the alert: content keys zebegna.event.<key>.
-EVENTS = ("removed", "kept", "kept_removed", "restored", "gone", "support")
+EVENTS = ("removed", "kept", "kept_removed", "restored", "gone", "support",
+          "banned_announced", "banned_silent", "unbanned")
 TOGGLES = ("auto", "note")  # auto-remove serious cases; neutral line after a removal
-BATCH_MAX = 20  # items per batch message (3 buttons each, Telegram allows 100)
+BATCH_MAX = 14  # items per batch message (up to 7 buttons each, Telegram allows 100)
 TEXT_MAX_CHARS = 3000  # message text shown at most in one alert (Telegram allows 4096)
 BATCH_TEXT_CHARS = 2400  # shared by all the items of one batch message
 
@@ -171,8 +180,14 @@ def parse_callback(data: str | None) -> tuple[str, str] | None:
     return parts[1], parts[2]
 
 
-def _actions(status: str) -> tuple[str, ...]:
-    return STATUS_ACTIONS.get(status, (SUPPORT,))
+def action_rows(status: str, banned: bool = False) -> list[tuple[str, ...]]:
+    """The alert's buttons, row by row: decisions, the sender, help."""
+    rows = [STATUS_ACTIONS.get(status, ()), (UNBAN if banned else BAN,), (SUPPORT,)]
+    return [row for row in rows if row]
+
+
+def _actions(status: str, banned: bool = False) -> tuple[str, ...]:
+    return tuple(a for row in action_rows(status, banned) for a in row)
 
 
 def _button(action: str, eid: str, lang: str) -> InlineKeyboardButton:
@@ -180,8 +195,18 @@ def _button(action: str, eid: str, lang: str) -> InlineKeyboardButton:
                                 callback_data=callback(action, eid))
 
 
-def alert_keyboard(eid: str, lang: str, status: str = PENDING) -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup([[_button(a, eid, lang) for a in _actions(status)]])
+def alert_keyboard(eid: str, lang: str, status: str = PENDING,
+                   banned: bool = False) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup([[_button(a, eid, lang) for a in row]
+                                 for row in action_rows(status, banned)])
+
+
+def ban_confirm_keyboard(eid: str, lang: str) -> InlineKeyboardMarkup:
+    """[📢 Ban and announce] [🔕 Ban silently] / [✖️ Cancel]"""
+    def b(action: str, key: str) -> InlineKeyboardButton:
+        return InlineKeyboardButton(t(f"ban.{key}_button", lang), callback_data=callback(action, eid))
+    return InlineKeyboardMarkup([[b(BAN_ANNOUNCE, "announce"), b(BAN_SILENT, "silent")],
+                                 [b(BAN_CANCEL, "cancel")]])
 
 
 class BatchItem(NamedTuple):
@@ -191,6 +216,7 @@ class BatchItem(NamedTuple):
     body: str | None = None  # None: the text is hidden (an admin decided)
     spans: tuple = ()
     events: tuple = ()  # (key, admin name, "HH:MM"): who did what and when
+    banned: bool = False  # the sender is banned from the group (shows 🔓 Unban)
 
 
 def batch_text(items: list[BatchItem], group: str | None, lang: str) -> str:
@@ -217,16 +243,17 @@ def batch_text(items: list[BatchItem], group: str | None, lang: str) -> str:
     return "\n".join(lines)
 
 
-def batch_keyboard(items: list[tuple[str, str]], lang: str) -> InlineKeyboardMarkup:
-    """items: (evidence id, status). One row per item, e.g. [🗑 1] [✅ 1] [💜 1],
-    or [↩️ 1] [✅ 1] [💜 1] for a message removed automatically."""
+def batch_keyboard(items, lang: str) -> InlineKeyboardMarkup:
+    """items: (evidence id, status[, banned]). One row per item, e.g.
+    [🗑 1] [✅ 1] [⛔ 1] [💜 1], or [↩️ 1] [✅ 1] [⛔ 1] [💜 1] for a message
+    removed automatically."""
     def icon(a: str) -> str:
         return t(f"alert.{_BUTTON[a]}_button", lang).split()[0]
 
     return InlineKeyboardMarkup([
         [InlineKeyboardButton(f"{icon(a)} {i}", callback_data=callback(a, eid))
-         for a in _actions(status)]
-        for i, (eid, status) in enumerate(items, 1)
+         for a in _actions(status, banned)]
+        for i, (eid, status, banned) in enumerate(((*x, False)[:3] for x in items), 1)
     ])
 
 

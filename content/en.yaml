@@ -396,12 +396,13 @@ zebegna:
 
     Clear, serious cases (threats, blackmail, shared phone numbers or addresses) I remove from the group at once, post nothing about it in the group, and send a private alert to each admin who has pressed Start here: ↩️ Restore, ✅ Keep removed, 💜 Help the targeted woman. Admins can turn this off with /settings.
     When I am unsure, I leave the message and the alert asks the admins: 🗑 Remove, ✅ Keep, 💜 Help the targeted woman.
+    Every alert also has ⛔ Ban: I ask first, then remove the sender from the group and block them from rejoining, with a neutral announcement or silently. 🔓 Unban undoes it.
 
     Admins: you have just pressed Start, so you will receive alerts. Every admin who wants alerts must press Start here once.
     Safe messages are not stored. Flagged messages are kept encrypted in memory for 7 days for evidence, then deleted.
     Alerts show the flagged text (trigger words in bold) until one admin decides; then it disappears from every admin's alert, which records who did what and when.
 
-    Add me to a group as an admin with the Delete Messages right. /help for commands.
+    Add me to a group as an admin with the Delete Messages and Ban users rights. /help for commands.
   start_group: "🛡 Zebegna is watching this group for online abuse against women. Admins: press Start on @Zebegna_guardBot in private to receive alerts. /help"
   help: |-
     🛡 Zebegna commands
@@ -411,6 +412,7 @@ zebegna:
     /start — in private: start receiving alerts (admins).
 
     I remove only clear, serious cases on my own (threats, blackmail, shared phone numbers or addresses); admins can restore them. Everything else waits for the admins.
+    ⛔ Ban (on every alert, admins only) needs the Ban users right; I always ask before banning.
   group_only: This command works in a group where I am a member.
   admins_only: Only admins of this group can change the settings.
   status: |-
@@ -475,6 +477,8 @@ zebegna:
     support_button: 💜 Help the targeted woman
     restore_button: ↩️ Restore
     keep_removed_button: ✅ Keep removed
+    ban_button: ⛔ Ban
+    unban_button: 🔓 Unban
     text: "💬 Message (trigger words in bold):"
     cut: "… (shortened)"
     privacy: "🔒 The text disappears from this alert, for every admin, as soon as one admin decides."
@@ -486,6 +490,31 @@ zebegna:
     restored: "↩️ Restored by {name} · {time}"
     gone: "🗑 Already gone from the group (checked by {name}) · {time}"
     support: "💜 Help link for the targeted woman made by {name} · {time}"
+    banned_announced: "⛔ Banned and announced by {name} · {time}"
+    banned_silent: "⛔ Banned silently by {name} · {time}"
+    unbanned: "🔓 Unbanned by {name} · {time}"
+  ban:   # ⛔ Ban on an alert ({user}: @username, else first name)
+    confirm: "Remove {user} from {group} and block them from rejoining?"
+    announce_button: 📢 Ban and announce
+    silent_button: 🔕 Ban silently
+    cancel_button: ✖️ Cancel
+    cancelled: ✖️ Cancelled. Nothing changed.
+    done_announced: ⛔ {user} was removed from the group and cannot rejoin. The announcement was posted in the group.
+    done_silent: ⛔ {user} was removed from the group and cannot rejoin. Nothing was posted in the group.
+    announce_failed: ⛔ {user} was removed from the group and cannot rejoin, but I could not post the announcement.
+    message_deleted: The flagged message was deleted too.
+    no_right: "I can't ban yet: I need the “Ban users” right. Group → Edit → Administrators → Zebegna → turn on Ban users, then press ⛔ Ban again."
+    is_owner: "{user} is the owner of this group, so they can't be banned. If this needs action, please talk with them directly."
+    is_admin: "{user} is an admin of this group, and Telegram doesn't let bots ban admins. If this needs action, please talk with the group owner."
+    unknown_sender: I can't tell who sent this message (it was sent anonymously or as a channel), so I can't ban the sender.
+    already: "{user} is already banned from this group."
+    failed: I could not ban {user}. Please try again, or ban them by hand in the group.
+    unbanned: 🔓 {user} is unbanned and can rejoin with an invite link. The removed message stays removed.
+    not_banned: "{user} is not banned."
+    unban_failed: I could not unban {user}. Please try again, or unban them by hand in the group.
+    # Posted in the group (Amharic, then English). Neutral: never quotes or
+    # describes the message, never mentions or hints at who was targeted.
+    announcement: ⛔ {user} has been removed from this group for gender-based abuse, which breaks our rules. This group does not tolerate harassment, threats or abuse of women. If you were affected, you can get help privately.
   batch:
     header: "⚠️ Zebegna — {n} more messages flagged in {group} within a minute:"
     line: "{i}. {types} · {severity} · {confidence}{possible}"

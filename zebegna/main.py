@@ -16,6 +16,12 @@ and sends a private alert to each group admin who has pressed Start.
   Messages right, or for messages over 48 h old, it falls back to alert-only
   and says so in the alert.
 - Unsure cases stay in the group: [🗑 Remove] [✅ Keep] [💜 Help the targeted woman].
+- Every alert also has ⛔ Ban: a confirmation ("Remove @user from <group> and
+  block them from rejoining?") with [📢 Ban and announce] [🔕 Ban silently]
+  [✖️ Cancel]. Needs the "Ban users" right (else one line on how to give
+  it); owners and admins cannot be banned. A ban deletes the message if it
+  is still in the group; the announcement is neutral (no quote, nothing
+  about who was targeted). 🔓 Unban then replaces ⛔ Ban.
 - Alerts show the message text (trigger words in bold) with the type,
   severity, confidence and explanation, with no time limit. As soon as one
   admin decides (Remove / Keep / Restore / Keep removed), every admin's copy
@@ -88,6 +94,14 @@ def _is_group(chat) -> bool:
     return chat is not None and chat.type in (ChatType.GROUP, ChatType.SUPERGROUP)
 
 
+def sender_of(record: dict | None) -> tuple[int | None, str]:
+    """(user id, name) of a flagged message's sender: "@username", else the
+    first name only (for the ban announcement and replies to admins)."""
+    sender = (record or {}).get("sender") or {}
+    username, first = sender.get("username"), sender.get("first_name")
+    return sender.get("id"), f"@{username}" if username else (first or "?")
+
+
 def display_name(user) -> str:
     """"@username", else the first name, else the user id."""
     username = getattr(user, "username", None)
@@ -139,6 +153,7 @@ class Guard:
         self.batches: dict[int, list[str]] = {}  # chat id -> queued evidence ids
         self.batch_tasks: dict[int, asyncio.Task] = {}
         self.tasks: set[asyncio.Task] = set()  # delayed deletions of our own group lines
+        self.banned: set[tuple[int, int]] = set()  # (chat id, user id) banned through Zebegna
 
     def level(self, chat_id: int) -> str:
         return self.levels.get(chat_id, DEFAULT_LEVEL)
@@ -190,7 +205,8 @@ class Guard:
             classify, body, context="zebegna", highlights=True))).get("highlights") or []
         eid = self.evidence.add(
             text=body, sender_id=sender.id if sender else None,
-            sender_username=sender.username if sender else None, chat_id=chat.id,
+            sender_username=sender.username if sender else None,
+            sender_first_name=getattr(sender, "first_name", None) if sender else None, chat_id=chat.id,
             chat_title=chat.title, message_id=msg.message_id, sent_at=msg.date, result=result,
             media=not msg.text, highlights=spans)
         link = message_link(chat.id, getattr(chat, "username", None), msg.message_id)
@@ -327,11 +343,13 @@ class Guard:
         if meta is None or record is None or info is None:
             return None
         events = tuple(info.events)
+        banned = (meta.chat_id, sender_of(record)[0]) in self.banned
         if meta.status in alerts.UNDECIDED and not info.decided:
             return alerts.BatchItem(record["result"], info.link, meta.status, record["text"],
                                     tuple(tuple(x) for x in record.get("highlights") or ()),
-                                    events=events)
-        return alerts.BatchItem(record["result"], info.link, meta.status, events=events)
+                                    events=events, banned=banned)
+        return alerts.BatchItem(record["result"], info.link, meta.status, events=events,
+                                banned=banned)
 
     def render(self, copy: AlertCopy):
         """(HTML text, keyboard) of an alert message, or None if its evidence
@@ -342,7 +360,7 @@ class Guard:
         title = (self.evidence.get(copy.eids[0]) or {}).get("group", {}).get("title")
         if copy.batch:
             return (alerts.batch_text(items, title, copy.lang),
-                    alerts.batch_keyboard([(e, it.status) for e, it in zip(copy.eids, items)],
+                    alerts.batch_keyboard([(e, it.status, it.banned) for e, it in zip(copy.eids, items)],
                                           copy.lang))
         (eid,), (it,) = copy.eids, items
         info = self.alert_info[eid]
@@ -353,7 +371,7 @@ class Guard:
                                      spans=it.spans, reported=info.reported,
                                      removed=it.status == AUTO_REMOVED, auto_problem=info.problem,
                                      events=it.events)
-        return body, alerts.alert_keyboard(eid, copy.lang, it.status)
+        return body, alerts.alert_keyboard(eid, copy.lang, it.status, it.banned)
 
     async def _send_copy(self, bot, copy: AlertCopy) -> None:
         """Send an alert to one admin and remember the message, so it can be
@@ -411,22 +429,44 @@ class Guard:
             return False
         return member.status in ADMIN_STATUSES
 
-    async def on_action(self, bot, user, action: str, eid: str, lang: str) -> str:
-        """An alert button pressed by `user`. Returns the reply text. Every
-        recorded action edits every admin's alert ("🗑 Removed by @admin ·
-        14:52"); a decision also takes the text out."""
+    def _state(self, eid: str):
+        meta, info = self.evidence.meta(eid), self.alert_info.get(eid)
+        if meta is None:
+            return None
+        return meta.status, len(info.events) if info else 0, self._banned(eid)
+
+    def _banned(self, eid: str) -> bool:
+        meta, record = self.evidence.meta(eid), self.evidence.get(eid)
+        return meta is not None and (meta.chat_id, sender_of(record)[0]) in self.banned
+
+    async def on_action(self, bot, user, action: str, eid: str, lang: str):
+        """An alert button pressed by `user`. Returns the reply text, or
+        (text, keyboard) for the ⛔ Ban confirmation. Every recorded action
+        edits every admin's alert ("🗑 Removed by @admin · 14:52"); a
+        decision also takes the text out."""
         meta = self.evidence.meta(eid)
         if meta is None:
             return t("button.expired", lang)
         if not await self.is_admin(bot, meta.chat_id, user.id):
             return t("button.not_admin", lang)
-        info = self.alert_info.get(eid)
-        before = (meta.status, len(info.events) if info else 0)
+        before = self._state(eid)
         reply = await self._act(bot, user, action, eid, meta, lang)
-        after = self.evidence.meta(eid)
-        if after is not None and (after.status, len(info.events) if info else 0) != before:
+        after = self._state(eid)
+        if after is not None and after != before:
             await self.refresh(bot, eid)
+        if after is not None and after[2] != before[2]:  # (un)banned: their other alerts too
+            await self._refresh_sender(bot, eid)
         return reply
+
+    async def _refresh_sender(self, bot, eid: str) -> None:
+        """Edit the other alerts about the same sender in the same group, so
+        they show 🔓 Unban / ⛔ Ban too."""
+        meta, record = self.evidence.meta(eid), self.evidence.get(eid)
+        key = (meta.chat_id, sender_of(record)[0])
+        for other in list(self.alert_info):
+            m, r = self.evidence.meta(other), self.evidence.get(other)
+            if other != eid and m is not None and (m.chat_id, sender_of(r)[0]) == key:
+                await self.refresh(bot, other)
 
     async def _act(self, bot, user, action: str, eid: str, meta, lang: str) -> str:
         name = display_name(user)
@@ -467,7 +507,128 @@ class Guard:
             code = self.handoff.create(eid, handoff_item(record) if record else None)
             self.record(eid, "support", user)  # not a decision: the text stays
             return t("button.support", lang, link=handoff_link(code))
+
+        if action == alerts.BAN:
+            return await self._ban_prompt(bot, eid, meta, lang)
+        if action in (alerts.BAN_ANNOUNCE, alerts.BAN_SILENT):
+            return await self._ban(bot, eid, meta, user, lang, announce=action == alerts.BAN_ANNOUNCE)
+        if action == alerts.BAN_CANCEL:
+            return t("ban.cancelled", lang)
+        if action == alerts.UNBAN:
+            return await self._unban(bot, eid, meta, user, lang)
         return t("button.expired", lang)
+
+    # ---------- ⛔ Ban ----------
+
+    async def _ban_problem(self, bot, chat_id: int, sender_id: int | None) -> str | None:
+        """Why the sender cannot be banned now (a content key under
+        zebegna.ban), or None. Checks the bot's "Ban users" right first."""
+        if sender_id is None:
+            return "unknown_sender"
+        me = await with_retry(bot.get_chat_member, chat_id, bot.id, log=log)
+        if me.status != ChatMember.ADMINISTRATOR or not getattr(me, "can_restrict_members", False):
+            return "no_right"
+        try:
+            member = await with_retry(bot.get_chat_member, chat_id, sender_id, log=log)
+        except BadRequest:
+            return None  # e.g. already left: can still be banned
+        if member.status == ChatMember.OWNER:
+            return "is_owner"
+        if member.status == ChatMember.ADMINISTRATOR:
+            return "is_admin"
+        if member.status == ChatMember.BANNED:
+            self.banned.add((chat_id, sender_id))
+            return "already"
+        return None
+
+    async def _ban_prompt(self, bot, eid: str, meta, lang: str):
+        """The confirmation, or why a ban is not possible (never silent)."""
+        record = self.evidence.get(eid)
+        sender_id, who = sender_of(record)
+        if (meta.chat_id, sender_id) in self.banned:
+            return t("ban.already", lang, user=who)
+        problem = await self._ban_problem(bot, meta.chat_id, sender_id)
+        if problem:
+            return t(f"ban.{problem}", lang, user=who)
+        group = (record.get("group") or {}).get("title") or "?"
+        return (t("ban.confirm", lang, user=who, group=group),
+                alerts.ban_confirm_keyboard(eid, lang))
+
+    async def _ban(self, bot, eid: str, meta, user, lang: str, announce: bool) -> str:
+        """Ban the sender (and delete the message if it is still in the
+        group); optionally post the neutral announcement."""
+        record = self.evidence.get(eid)
+        sender_id, who = sender_of(record)
+        if (meta.chat_id, sender_id) in self.banned:
+            return t("ban.already", lang, user=who)
+        problem = await self._ban_problem(bot, meta.chat_id, sender_id)
+        if problem:
+            return t(f"ban.{problem}", lang, user=who)
+        try:
+            await with_retry(bot.ban_chat_member, meta.chat_id, sender_id, log=log)
+        except (BadRequest, Forbidden) as e:
+            reason = str(e).lower()
+            log.warning("ban failed: %s", type(e).__name__)
+            if "owner" in reason:
+                return t("ban.is_owner", lang, user=who)
+            if "administrator" in reason or "admin" in reason:
+                return t("ban.is_admin", lang, user=who)
+            if "rights" in reason or isinstance(e, Forbidden):
+                return t("ban.no_right", lang, user=who)
+            return t("ban.failed", lang, user=who)
+        except TelegramError as e:
+            log.warning("ban failed: %s", type(e).__name__)
+            return t("ban.failed", lang, user=who)
+        self.banned.add((meta.chat_id, sender_id))
+
+        deleted = False
+        if meta.status in (PENDING, KEPT):  # still in the group: delete it as part of the ban
+            try:
+                await with_retry(bot.delete_message, meta.chat_id, meta.message_id, log=log)
+                deleted = True
+            except BadRequest as e:
+                deleted = "not found" in str(e).lower()
+            except TelegramError as e:
+                log.info("message not deleted with the ban: %s", type(e).__name__)
+            if deleted:
+                self.evidence.set_status(eid, REMOVED, user.id)
+        elif meta.status == AUTO_REMOVED:
+            self.evidence.set_status(eid, REMOVED, user.id)  # banning = keeping it removed
+
+        posted = False
+        if announce:
+            try:
+                await with_retry(bot.send_message, meta.chat_id,
+                                 group_text("ban.announcement", user=who), log=log)
+                posted = True
+            except TelegramError as e:
+                log.warning("ban announcement not posted: %s", type(e).__name__)
+        self._decided(eid, "banned_announced" if posted else "banned_silent", user)
+        reply = t("ban.done_announced" if posted else
+                  "ban.announce_failed" if announce else "ban.done_silent", lang, user=who)
+        if deleted:
+            reply += "\n" + t("ban.message_deleted", lang)
+        return reply
+
+    async def _unban(self, bot, eid: str, meta, user, lang: str) -> str:
+        """Undo a ban made by mistake (the message stays removed)."""
+        sender_id, who = sender_of(self.evidence.get(eid))
+        if (meta.chat_id, sender_id) not in self.banned:
+            return t("ban.not_banned", lang, user=who)
+        try:
+            await with_retry(bot.unban_chat_member, meta.chat_id, sender_id,
+                             only_if_banned=True, log=log)
+        except (BadRequest, Forbidden) as e:
+            log.warning("unban failed: %s", type(e).__name__)
+            if "rights" in str(e).lower() or isinstance(e, Forbidden):
+                return t("ban.no_right", lang, user=who)
+            return t("ban.unban_failed", lang, user=who)
+        except TelegramError as e:
+            log.warning("unban failed: %s", type(e).__name__)
+            return t("ban.unban_failed", lang, user=who)
+        self.banned.discard((meta.chat_id, sender_id))
+        self.record(eid, "unbanned", user)
+        return t("ban.unbanned", lang, user=who)
 
     async def _restore(self, bot, eid: str, meta, user, name: str, lang: str) -> str:
         """Re-post the saved text in the group as the bot (bots cannot
@@ -689,7 +850,14 @@ async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
     reply = await guard.on_action(context.bot, q.from_user, action, arg, lang)
     await q.answer()
-    await with_retry(context.bot.send_message, q.from_user.id, reply,
+    reply, keyboard = reply if isinstance(reply, tuple) else (reply, None)
+    if action in alerts.CONFIRM and q.message:
+        try:  # the confirmation message turns into the outcome (no buttons left)
+            await with_retry(q.edit_message_text, reply, log=log)
+            return
+        except BadRequest:
+            pass
+    await with_retry(context.bot.send_message, q.from_user.id, reply, reply_markup=keyboard,
                      reply_to_message_id=q.message.message_id if q.message else None, log=log)
 
 
