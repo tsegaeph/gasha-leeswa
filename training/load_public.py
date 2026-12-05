@@ -10,8 +10,10 @@ Sources (research datasets of public tweets; no survivor data):
 
 Labels are mapped to "abusive" (hate, abusive, offensive) or "normal"; the
 original label and the source are kept. Raw downloads go to data/raw/
-(git-ignored). Duplicates (same normalized text) are removed; texts that
-appear with conflicting labels are dropped.
+(git-ignored). Personal details are scrubbed before anything else (scrub()):
+@handles -> @USER, links -> URL, phone numbers -> PHONE. Duplicates (same
+normalized text) are removed; texts that appear with conflicting labels are
+dropped.
 """
 
 from __future__ import annotations
@@ -37,6 +39,24 @@ NORMAL_LABELS = ("normal", "neutral", "none", "not")
 TEXT_COLUMNS = ("text", "tweet", "sentence", "content")
 LABEL_COLUMNS = ("label", "labels", "class", "category")
 SPLIT_FILES = ("train", "dev", "validation", "test")
+
+
+# Personal details in public tweets, replaced before training (scrub()).
+USER, URL, PHONE = "@USER", "URL", "PHONE"
+_SCRUB_URL = re.compile(r"(?i)\bhttps?://\S+|\bwww\.\S+|\b[a-z0-9-]+\.(?:com|org|net|et|io|ly|me)\b(?:/\S*)?")
+_SCRUB_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_SCRUB_HANDLE = re.compile(r"(?<![\w.])@\w+")
+_SCRUB_PHONE = re.compile(r"(?<![\w])\+?\d(?:[\s\-.]?\d){8,}(?![\w])")  # 9+ digits, maybe spaced
+
+
+def scrub(text: str) -> str:
+    """Replace e-mail addresses and @handles with @USER, links with URL and
+    phone numbers (9+ digits, any country, spaces/dashes/dots allowed) with
+    PHONE. Idempotent."""
+    text = _SCRUB_EMAIL.sub(USER, str(text))
+    text = _SCRUB_URL.sub(URL, text)
+    text = _SCRUB_HANDLE.sub(USER, text)
+    return _SCRUB_PHONE.sub(PHONE, text)
 
 
 def map_label(label: str) -> str | None:
@@ -131,7 +151,7 @@ def dedup_key(text: str) -> str:
 
 def build(frames: list[pd.DataFrame]) -> tuple[pd.DataFrame, dict[str, int]]:
     df = pd.concat(frames, ignore_index=True)
-    df["text"] = df["text"].map(lambda t: _SPACES.sub(" ", str(t)).strip())
+    df["text"] = df["text"].map(lambda t: _SPACES.sub(" ", scrub(t)).strip())
     df["label"] = df["orig_label"].map(map_label)
     stats = {"rows_downloaded": len(df), "unknown_label": int(df["label"].isna().sum())}
     df = df[df["label"].notna() & (df["text"].str.len() > 0)].copy()

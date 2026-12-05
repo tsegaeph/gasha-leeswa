@@ -151,3 +151,33 @@ def test_saved_split_is_disjoint_and_stratified():
     total = len(train) + len(dev) + len(test)
     assert abs(len(test) / total - 0.1) < 0.01
     assert abs(train["y"].mean() - test["y"].mean()) < 0.01
+
+
+@pytest.mark.parametrize("raw,expected", [
+    ("hi @abebe_12 ሰላም", "hi @USER ሰላም"),
+    ("@USER already", "@USER already"),
+    ("see https://t.co/abc and www.example.com", "see URL and URL"),
+    ("mail me: name.x@example.com", "mail me: @USER"),
+    ("call 0911 000 123 or +251-911-000-123", "call PHONE or PHONE"),
+    ("year 2026, 12345678 birr", "year 2026, 12345678 birr"),  # 8 digits: not a phone
+])
+def test_scrub_public_text(raw, expected):
+    from training.load_public import scrub
+    assert scrub(raw) == expected
+    assert scrub(scrub(raw)) == scrub(raw)
+
+
+def test_build_scrubs_before_dedup():
+    from training.load_public import build
+    raw = pd.DataFrame({"text": ["ሰላም @aaa", "ሰላም @bbb", "ring 0911000123"],
+                        "orig_label": ["normal", "normal", "normal"],
+                        "source": "s", "orig_split": "train"})
+    df, stats = build([raw])
+    assert sorted(df["text"]) == ["ring PHONE", "ሰላም @USER"] and stats["duplicates_removed"] == 1
+
+
+def test_training_input_has_no_placeholders_or_details():
+    from training.train import prep_text
+    out = prep_text("@someone call 0911000123 https://x.co/y ሰላም")
+    assert "0911000123" not in out and "someone" not in out and "user" not in out.lower()
+    assert "phone" not in out.lower() and "url" not in out.lower() and "ሰላም" in out

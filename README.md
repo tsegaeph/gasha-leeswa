@@ -99,3 +99,19 @@ contact details and evidence are encrypted with `FERNET_KEY`.
 ```bash
 .venv/bin/python -m pytest -q
 ```
+
+## Data and credits
+
+- **Amharic Hate Speech dataset** — `uhhlt/amharichatespeechranlp` on
+  Hugging Face; Ayele et al., RANLP 2023
+  ([paper](https://aclanthology.org/2023.ranlp-1.6)). Used **only** to train
+  the general abuse model (`models/abuse.joblib`, an optional extra signal;
+  the engine works with rules alone). It is not part of the repo's files:
+  `python -m training.load_public` downloads it, and @handles, e-mail
+  addresses, links and phone numbers are replaced with `@USER`, `URL` and
+  `PHONE` before training.
+- **GBV and survivor examples** (`data/gbv/`, tests, demo cases) are
+  synthetic or written by the team, with fake names, numbers, usernames and
+  addresses. **No real survivor data is used** anywhere in this project.
+- Fonts: Noto Sans Ethiopic and Noto Sans (SIL Open Font License 1.1,
+  `assets/fonts/`).

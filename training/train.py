@@ -3,8 +3,11 @@
     .venv/bin/python -m training.train
 
 1. Reads data/processed/public.csv (run training.load_public first).
-2. Normalizes every text with engine.normalize (the same cleanup classify()
-   applies before calling the model), after removing @USER mentions and URLs.
+2. Scrubs personal details (training.load_public.scrub: @handles -> @USER,
+   links -> URL, phone numbers -> PHONE; also for a public.csv made before
+   scrubbing existed), then normalizes every text with engine.normalize (the
+   same cleanup classify() applies before calling the model) after dropping
+   those placeholders, so the model never sees them.
 3. Splits 80/10/10 stratified by label (seed 42) and SAVES the split to
    data/processed/split_{train,dev,test}.csv. The Colab notebook reads these
    files, so both models are compared on exactly the same test rows.
@@ -34,6 +37,7 @@ from sklearn.pipeline import Pipeline
 
 from engine.normalize import normalize
 from engine.translit import geez_to_latin
+from training.load_public import scrub
 
 ROOT = Path(__file__).resolve().parent.parent
 PROCESSED = ROOT / "data" / "processed"
@@ -44,8 +48,7 @@ SEED = 42
 C_GRID = (0.5, 1.0, 2.0, 4.0)
 LABELS = ("normal", "abusive")  # model class 1 = abusive
 
-_MENTION = re.compile(r"@\w+")
-_URL = re.compile(r"https?://\S+|www\.\S+")
+_PLACEHOLDERS = re.compile(r"@USER\b|\bURL\b|\bPHONE\b")
 
 
 def split_path(name: str) -> Path:
@@ -53,13 +56,14 @@ def split_path(name: str) -> Path:
 
 
 def prep_text(text: str) -> str:
-    """Training-time cleanup: drop Twitter mentions/URLs, then engine normalization."""
-    return normalize(_URL.sub(" ", _MENTION.sub(" ", str(text))))[0]
+    """Training-time cleanup: scrub, drop the placeholders, then engine normalization."""
+    return normalize(_PLACEHOLDERS.sub(" ", scrub(text)))[0]
 
 
 def make_split(df: pd.DataFrame) -> dict[str, pd.DataFrame]:
     """80/10/10 stratified split, seed 42. Adds text_norm and y (1 = abusive)."""
     df = df.copy()
+    df["text"] = df["text"].map(scrub)  # the saved split files hold scrubbed text only
     df["text_norm"] = df["text"].map(prep_text)
     df = df[df["text_norm"].str.len() > 0]
     df["y"] = (df["label"] == "abusive").astype(int)
