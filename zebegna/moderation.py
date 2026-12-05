@@ -1,6 +1,7 @@
-"""Zebegna decision logic (pure, no Telegram calls): whether to alert, whether
-to remove a message automatically, the "possible concern" label, rate limiting,
-the once-an-hour group notice, and why a message cannot be removed."""
+"""Zebegna decision logic (pure, no Telegram calls): whether to alert (every
+alerted message is removed from the group first, admins review after), the
+"possible concern" label, rate limiting, the once-an-hour group notice, and
+why a message cannot be removed."""
 
 from __future__ import annotations
 
@@ -13,11 +14,7 @@ from engine.labels import model_only
 # Per-group alert level, set by admins with /settings.
 LEVELS = ("all", "medium", "high")  # all | medium and high | high only
 DEFAULT_LEVEL = "all"
-DEFAULT_AUTO_REMOVE = True  # remove clear, serious cases at once (admins can restore)
 DEFAULT_REMOVED_NOTE = False  # neutral "a message was removed" line in the group
-DEFAULT_AUTO_MUTE = False  # mute for 24 h automatically at MAX_STRIKES (⚠️ Warn)
-MAX_STRIKES = 3  # "Strike N of 3"; strikes are kept in memory per group + user
-MUTE_SECONDS = 24 * 3600
 _MIN_SEVERITY = {"all": ("low", "medium", "high"), "medium": ("medium", "high"), "high": ("high",)}
 
 RATE_WINDOW = 60.0  # seconds
@@ -33,21 +30,13 @@ def possible_concern(result: dict) -> bool:
 
 def should_alert(result: dict, level: str = DEFAULT_LEVEL, forced: bool = False) -> bool:
     """Alert admins for an abusive result at or above the group's level.
-    `forced` (/report): any abusive result, even below the level."""
+    `forced` (/report): any abusive result, even below the level. Remove
+    first: every message that alerts is deleted from the group at once."""
     if not result.get("is_abusive"):
         return False
     if forced:
         return True
     return result.get("severity") in _MIN_SEVERITY.get(level, _MIN_SEVERITY[DEFAULT_LEVEL])
-
-
-def should_auto_remove(result: dict) -> bool:
-    """Clear, serious case: severity high (threat, blackmail, doxxing, or
-    stalking/control with a threat) and confidence medium or high. Never a
-    model-only flag or a low-confidence (subtle-only) match: those go to admin
-    review and stay in the group."""
-    return (bool(result.get("is_abusive")) and result.get("severity") == "high"
-            and result.get("confidence") in ("medium", "high") and not model_only(result))
 
 
 def message_link(chat_id: int, username: str | None, message_id: int) -> str | None:

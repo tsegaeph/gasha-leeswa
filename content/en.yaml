@@ -388,15 +388,14 @@ zebegna:
     help: How Zebegna works
     status: Protection and rights in this group
     report: Reply to a message to report it to the admins
-    settings: Alert level and auto-remove (admins only)
+    settings: Alert level and removal note (admins only)
   start_private: |-
     🛡 Zebegna — a guard for women in your Telegram group.
 
     I read the messages in groups where I am an admin and look for threats, blackmail, shared phone numbers or addresses, stalking, sexual harassment and insults aimed at women (Amharic, Amharic in Latin letters, English).
 
-    Clear, serious cases (threats, blackmail, shared phone numbers or addresses) I remove from the group at once, post nothing about it in the group, and send a private alert to each admin who has pressed Start here: ↩️ Restore, ✅ Keep removed, 💜 Help the targeted woman. Admins can turn this off with /settings.
-    When I am unsure, I leave the message and the alert asks the admins: 🗑 Remove, ✅ Keep, 💜 Help the targeted woman.
-    Every alert also has ⛔ Ban: I ask first, then remove the sender from the group and block them from rejoining, with a neutral announcement or silently. 🔓 Unban undoes it.
+    Remove first: every message I flag is removed from the group at once, then each admin who has pressed Start here gets a private alert. Nothing is posted in the group. The alert has ↩️ Restore (if I got it wrong), ✅ Keep removed and ⛔ Ban, then 💜 Help the targeted woman and 🚩 Report guidance.
+    ⛔ Ban: I ask first, then remove the sender from the group and block them from rejoining, with a neutral announcement or silently. 🔓 Unban undoes it. Only the group owner and admins can use the alert buttons.
 
     Admins: you have just pressed Start, so you will receive alerts. Every admin who wants alerts must press Start here once.
     Safe messages are not stored. Flagged messages are kept encrypted in memory for 7 days for evidence, then deleted.
@@ -408,12 +407,11 @@ zebegna:
     🛡 Zebegna commands
     /status — is protection on, and do I have the Delete Messages right?
     /report — reply to a message with /report to send it to the admins. Your /report is deleted at once; if you have pressed Start on @Zebegna_guardBot, I confirm to you privately.
-    /settings — admins only: alert level, auto-remove serious cases ON/OFF, an optional neutral line in the group after a removal, and auto-mute after 3 strikes (OFF by default).
+    /settings — admins only: alert level, and an optional neutral line in the group after a removal (OFF by default).
     /start — in private: start receiving alerts (admins).
 
-    I remove only clear, serious cases on my own (threats, blackmail, shared phone numbers or addresses); admins can restore them. Everything else waits for the admins.
-    ⛔ Ban (on every alert, admins only) needs the Ban users right; I always ask before banning.
-    ⚠️ Warn removes the message and posts a neutral warning that mentions the sender (strike 1, 2, 3; kept in memory only). 🔇 Mute 24 h also needs the Ban users right.
+    Remove first: every flagged message is removed from the group at once (I need the Delete Messages right); admins review after and can ↩️ Restore it.
+    ⛔ Ban (on every alert, group owner and admins only) needs the Ban users right; I always ask before banning.
   group_only: This command works in a group where I am a member.
   admins_only: Only admins of this group can change the settings.
   status: |-
@@ -421,8 +419,9 @@ zebegna:
     Protection: {protection}
     Delete Messages right: {delete}
     Alert level: {level}
-    Auto-remove serious cases: {auto}
-  auto_needs_right: " (but I need the Delete Messages right, so I only alert)"
+    {policy}
+  remove_first_on: "Flagged messages: removed at once, admins review after."
+  remove_first_off: "⚠️ Flagged messages: I can NOT remove them — give me the Delete messages right: group → Administrators → Zebegna"
   "on": "ON"
   "off": "OFF"
   protection_on: "On"
@@ -436,16 +435,12 @@ zebegna:
   settings_prompt: |-
     ⚙️ Zebegna settings for this group
     Alert level: {level}
-    Auto-remove serious cases: {auto}
     Neutral line in the group after a removal: {note}
-    Auto-mute after 3 strikes: {mute}
 
     Tap to change:
   settings_saved: ✅ Saved
   toggle:
-    auto: "🛡 Auto-remove serious cases: {state}"
     note: "📝 Line in group after removal: {state}"
-    mute: "🔇 Auto-mute after 3 strikes: {state}"
   report_usage: Reply to the message you want to report with /report.
   report_sent: ✅ Sent to the admins for review.
   report_already: This message was already sent to the admins.
@@ -462,10 +457,11 @@ zebegna:
     high: high
   alert:
     header: "⚠️ Zebegna alert — {group}"
-    auto_removed: "🛡 Removed automatically (clear, serious case). Nothing was posted in the group."
-    auto_no_right: "❗ Serious case, but I could NOT remove it: I need the Delete Messages right. Alert only."
-    auto_too_old: "❗ Serious case, but I could NOT remove it: it is more than 48 hours old. Alert only."
-    auto_failed: "❗ Serious case, but I could NOT remove it. Alert only."
+    auto_removed: "🛡 Removed from the group at once (remove first, you review after). Nothing was posted in the group."
+    # At the very top of the alert when Zebegna could not remove the message.
+    not_removed_no_right: "⚠️ I could not remove this — give me the Delete messages right: group → Administrators → Zebegna. Then press ✅ Keep removed."
+    not_removed_too_old: "⚠️ I could not remove this — it is more than 48 hours old (Telegram's limit for bots). Please delete it by hand in the group."
+    not_removed_failed: "⚠️ I could not remove this — Telegram refused. Press ✅ Keep removed to try again, or delete it by hand in the group."
     removed_link: "Message: removed from the group (evidence kept, encrypted)."
     possible: "🔎 Possible concern, please review"
     reported: "📣 Reported by a group member with /report."
@@ -475,23 +471,17 @@ zebegna:
     why: "Why: {explain}"
     link: "Message: {link}"
     no_link: "Message: no link (basic group); find it in the group."
-    remove_button: 🗑 Remove
-    keep_button: ✅ Keep
     support_button: 💜 Help the targeted woman
     restore_button: ↩️ Restore
     keep_removed_button: ✅ Keep removed
     ban_button: ⛔ Ban
     unban_button: 🔓 Unban
     report_button: 🚩 Report guidance
-    warn_button: ⚠️ Warn
-    mute_button: 🔇 Mute 24 h
     text: "💬 Message (trigger words in bold):"
     cut: "… (shortened)"
     privacy: "🔒 The text disappears from this alert, for every admin, as soon as one admin decides."
   summary: "{types} · {severity}"   # shown once the text is gone (after a decision)
   event:   # every admin action, recorded in every admin's copy of the alert ({time}: Ethiopia time)
-    removed: "🗑 Removed by {name} · {time}"
-    kept: "✅ Kept by {name} · {time}"
     kept_removed: "✅ Kept removed by {name} · {time}"
     restored: "↩️ Restored by {name} · {time}"
     gone: "🗑 Already gone from the group (checked by {name}) · {time}"
@@ -500,9 +490,6 @@ zebegna:
     banned_silent: "⛔ Banned silently by {name} · {time}"
     unbanned: "🔓 Unbanned by {name} · {time}"
     report_guide: "🚩 Report steps sent to {name} · {time}"
-    warned: "⚠️ Warned by {name} · strike {n} of {max} · {time}"
-    muted: "🔇 Muted for 24 h by {name} · {time}"
-    auto_muted: "🔇 Muted for 24 h automatically after {max} strikes · {time}"
   ban:   # ⛔ Ban on an alert ({user}: @username, else first name)
     confirm: "Remove {user} from {group} and block them from rejoining?"
     announce_button: 📢 Ban and announce
@@ -525,24 +512,6 @@ zebegna:
     # Posted in the group (Amharic, then English). Neutral: never quotes or
     # describes the message, never mentions or hints at who was targeted.
     announcement: ⛔ {user} has been removed from this group for gender-based abuse, which breaks our rules. This group does not tolerate harassment, threats or abuse of women. If you were affected, you can get help privately.
-  warn:   # ⚠️ Warn: a neutral line in the group that mentions the sender (never quotes the message)
-    group: "{user}, a message from you was removed for breaking this group's rules on harassment. Strike {n} of {max}."
-    group_over: "{user}, a message from you was removed for breaking this group's rules on harassment. Strike {n} (the limit is {max})."
-    done: "⚠️ Warning posted in the group for {user}: strike {n} of {max}. The flagged message is removed."
-    post_failed: "⚠️ Strike {n} of {max} counted for {user}, but I could not post the warning in the group."
-    already: "{user} was already warned for this message."
-    restored: This message was restored to the group, so I won't post a warning saying it was removed.
-    unknown_sender: I can't tell who sent this message (it was sent anonymously or as a channel), so I can't warn the sender.
-    auto_muted: "🔇 That makes {max} strikes: {user} is muted for 24 hours (auto-mute is ON in /settings)."
-    auto_mute_failed: "That makes {max} strikes, but I could not mute {user} automatically:"
-  mute:   # 🔇 Mute 24 h (nothing is posted in the group)
-    done: "🔇 {user} can't send messages in this group for 24 hours (until {until}, Ethiopia time). Nothing was posted in the group."
-    already: "{user} is already muted until {until} (Ethiopia time)."
-    no_right: "I can't mute yet: I need the “Ban users” right (Telegram uses it to restrict members). Group → Edit → Administrators → Zebegna → turn on Ban users, then press 🔇 Mute again."
-    is_owner: "{user} is the owner of this group, so they can't be muted. If this needs action, please talk with them directly."
-    is_admin: "{user} is an admin of this group, and Telegram doesn't let bots mute admins. If this needs action, please talk with the group owner."
-    unknown_sender: I can't tell who sent this message (it was sent anonymously or as a channel), so I can't mute the sender.
-    failed: I could not mute {user}. Please try again, or restrict them by hand in the group.
   report:   # 🚩 Report guidance, sent privately to the admin. Bots cannot report
             # accounts (no Bot API method): never say an account "was reported".
     intro: 🚩 How to report this account to Telegram
@@ -566,26 +535,26 @@ zebegna:
     header: "⚠️ Zebegna — {n} more messages flagged in {group} within a minute:"
     line: "{i}. {types} · {severity} · {confidence}{possible}"
     possible: " · possible concern"
-    removed: " · removed automatically"
+    removed: " · removed"
+    not_removed_no_right: " · ⚠️ NOT removed (I need the Delete messages right)"
+    not_removed_too_old: " · ⚠️ NOT removed (older than 48 h)"
+    not_removed_failed: " · ⚠️ NOT removed (Telegram refused)"
     link: "   {link}"
   reviewed:
-    pending: not reviewed
-    removed: removed
-    auto_removed: removed automatically, not reviewed
-    kept: kept
+    pending: not removed yet, not reviewed
+    removed: kept removed
+    auto_removed: removed, not reviewed
     restored: restored
   button:
-    not_admin: Only admins of this group can use these buttons.
+    not_admin: Only group admins can do this.
     expired: This alert has expired (evidence is kept for 7 days and wiped on restart).
-    removed: 🗑 Removed by {name}.
-    kept: ✅ Kept (reviewed by {name}).
     kept_removed: ✅ Kept removed (reviewed by {name}).
     restored: "↩️ Restored by {name}: I re-posted the text in the group."
     restored_media: Only the text was restored; the photo or file was not kept.
     restore_failed: I could not post it in the group. Please try again.
     not_removed: This message is still in the group; there is nothing to restore.
     already: "Already reviewed: {status}."
-    no_right: "I could not delete it: I need the Delete Messages right. Group → Edit → Administrators → Zebegna → turn on Delete Messages, then press Remove again."
+    no_right: "I could not delete it: I need the Delete Messages right. Group → Edit → Administrators → Zebegna → turn on Delete Messages, then press ✅ Keep removed again."
     too_old: Telegram lets bots delete only messages less than 48 hours old. Please delete it by hand in the group.
     gone: The message is no longer in the group.
     failed: I could not delete it. Please delete it by hand in the group.

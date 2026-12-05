@@ -28,10 +28,11 @@ log = logging.getLogger("zebegna")
 
 EVIDENCE_TTL = 7 * 24 * 3600  # seconds
 
-# Review status. AUTO_REMOVED: deleted by Zebegna, waiting for an admin
-# (Restore / Keep removed). REMOVED: removed by an admin, or auto-removal
-# confirmed with Keep removed. RESTORED: re-posted in the group by the bot.
-PENDING, REMOVED, KEPT = "pending", "removed", "kept"
+# Review status (remove first). AUTO_REMOVED: deleted by Zebegna, waiting for
+# an admin (Restore / Keep removed). PENDING: Zebegna could NOT delete it (no
+# Delete Messages right, too old, error); still in the group. REMOVED: removal
+# confirmed with Keep removed or a ban. RESTORED: re-posted in the group by the bot.
+PENDING, REMOVED = "pending", "removed"
 AUTO_REMOVED, RESTORED = "auto_removed", "restored"
 
 

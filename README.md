@@ -75,23 +75,23 @@ the secret word is missing, the bot exits with an error saying which variable
 to set.
 
 Zebegna: add it to a group as an admin (with the Delete Messages and Ban users rights). It
-checks every text message and caption. Clear, serious cases (threat,
-blackmail, doxxing; severity high, confidence medium or high) are removed at
-once and each admin who has pressed Start on the bot gets a private alert with
-Restore / Keep removed / Help the targeted woman. Unsure cases stay in the
-group and the alert has Remove / Keep / Help the targeted woman. Alerts show
+checks every text message and caption. Remove first: every message that
+triggers an alert (any severity, rules or model) is deleted from the group at
+once, then each admin who has pressed Start on the bot gets a private alert
+with ↩️ Restore · ✅ Keep removed · ⛔ Ban and 💜 Help the targeted woman ·
+🚩 Report guidance. Without the Delete messages right the alert says so at
+the top (✅ Keep removed then tries again). Only the group owner and admins
+can use the buttons. Alerts show
 the message text (trigger words in bold) with type, severity, confidence and
 explanation until an admin decides (no time limit; a restart forgets it); as
 soon as one admin decides, every admin's copy is edited so the text
 disappears. Every action is recorded in every copy, with who and when
-("🗑 Removed by @admin · 14:52", Ethiopia time). Every alert also has ⛔ Ban
-(asks first: ban and announce, ban silently, or cancel; needs the "Ban
-users" right), ⚠️ Warn (removes the message, neutral "Strike N of 3" line),
-🔇 Mute 24 h, and 🚩 Report guidance (how to report the account in the
-Telegram app; bots cannot report accounts themselves). Group commands: `/status`, `/report`
-(as a reply; deleted at once, confirmed privately), `/settings` (admins:
-alert level, auto-remove ON/OFF, neutral removal line, auto-mute after 3
-strikes), `/help`.
+("✅ Kept removed by @admin · 14:52", Ethiopia time). ⛔ Ban asks first
+(ban and announce, ban silently, or cancel; needs the "Ban users" right);
+🚩 Report guidance explains how to report the account in the Telegram app
+(bots cannot report accounts themselves). Group commands: `/status`,
+`/report` (as a reply; deleted at once, confirmed privately), `/settings`
+(admins: alert level, neutral removal line), `/help`.
 
 Caseworker dashboard (`dashboard/`): case queue (urgency first, filters,
 auto-refresh), case page (contact masked until "Reveal contact", safe time

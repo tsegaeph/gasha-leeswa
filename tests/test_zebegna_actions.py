@@ -1,7 +1,8 @@
-"""Zebegna admin actions on alerts (Task C): ⛔ Ban (confirm, announce or
-silently, cancel, 🔓 Unban), 🚩 Report guidance, ⚠️ Warn with strikes,
-🔇 Mute 24 h and auto-mute after 3 strikes. Telegram is replaced by a fake bot. Synthetic
-data only: "Hana" and "Ex" are fictional test accounts."""
+"""Zebegna admin actions on alerts (Task C, remove first): ⛔ Ban (only the
+group owner or admins, confirm, announce or silently, cancel, 🔓 Unban) and
+🚩 Report guidance. ⚠️ Warn and 🔇 Mute are gone from alerts. Telegram is
+replaced by a fake bot. Synthetic data only: "Hana" and "Ex" are fictional
+test accounts."""
 
 from datetime import datetime, timezone
 from types import SimpleNamespace
@@ -15,7 +16,7 @@ from tests.test_zebegna import (ADMIN, ADMIN2, GROUP, SENDER, THREAT, UNSURE, Cl
                                 _press, guard, msg, result, run)
 from zebegna import alerts
 from zebegna import main as zb
-from zebegna.evidence import AUTO_REMOVED, KEPT, PENDING, REMOVED
+from zebegna.evidence import AUTO_REMOVED, PENDING, REMOVED
 
 OWNER = 10
 # The abusive message names the woman it targets (fictional): none of this may
@@ -30,7 +31,6 @@ class ModBot(FakeBot):
         super().__init__(**kw)
         self.can_restrict, self.owner, self.ban_error = can_restrict, owner, ban_error
         self.banned, self.bans, self.unbans = set(), [], []
-        self.mutes = []
 
     async def get_chat_member(self, chat_id, user_id):
         if user_id == self.id:
@@ -49,12 +49,6 @@ class ModBot(FakeBot):
         self.banned.add(user_id)
         return True
 
-    async def restrict_chat_member(self, chat_id, user_id, permissions, until_date=None, **kw):
-        if self.ban_error:
-            raise self.ban_error
-        self.mutes.append((chat_id, user_id, permissions, until_date))
-        return True
-
     async def unban_chat_member(self, chat_id, user_id, only_if_banned=False, **kw):
         self.unbans.append((chat_id, user_id, only_if_banned))
         self.banned.discard(user_id)
@@ -65,7 +59,8 @@ class ModBot(FakeBot):
 
 
 def setup(case=UNSURE, body=THREAT, sender_username="sender_x", first_name=None, date=None, **kw):
-    """A flagged message from SENDER; returns (guard, bot, evidence id)."""
+    """A flagged message from SENDER (removed first unless the bot lacks
+    the right); returns (guard, bot, evidence id)."""
     g = guard(clock=Clock())
     bot = ModBot(admins=(ADMIN, ADMIN2), started=(ADMIN, ADMIN2), **kw)
     m = msg(5, body=body, sender_username=sender_username, date=date)
@@ -91,7 +86,7 @@ def test_ban_asks_first():
     assert [[b.text for b in row] for row in kb.inline_keyboard] == [
         ["📢 Ban and announce", "🔕 Ban silently"], ["✖️ Cancel"]]
     assert actions(kb) == ["bana", "bans", "banc"]
-    assert bot.bans == [] and bot.edits == [] and g.evidence.meta(eid).status == PENDING
+    assert bot.bans == [] and bot.edits == [] and g.evidence.meta(eid).status == AUTO_REMOVED
 
 
 @pytest.mark.parametrize("lang", LANGS)
@@ -106,8 +101,8 @@ def test_cancel_changes_nothing():
     g, bot, eid = setup()
     act(g, bot, alerts.BAN, eid)
     assert act(g, bot, alerts.BAN_CANCEL, eid) == text("zebegna.ban.cancelled", "en")
-    assert bot.bans == [] and bot.deleted == [] and bot.group_posts() == [] and bot.edits == []
-    assert g.evidence.meta(eid).status == PENDING and g._item(eid).body == THREAT
+    assert bot.bans == [] and bot.deleted == [(GROUP, 5)] and bot.group_posts() == [] and bot.edits == []
+    assert g.evidence.meta(eid).status == AUTO_REMOVED and g._item(eid).body == THREAT
 
 
 # ---------- refusals: never silent ----------
@@ -120,7 +115,7 @@ def test_missing_ban_right_says_how_to_give_it():
     # also checked again when the confirmation is pressed (the right may be gone)
     for action in (alerts.BAN_ANNOUNCE, alerts.BAN_SILENT):
         assert act(g, bot, action, eid) == reply
-    assert bot.bans == [] and bot.group_posts() == [] and g.evidence.meta(eid).status == PENDING
+    assert bot.bans == [] and bot.group_posts() == [] and g.evidence.meta(eid).status == AUTO_REMOVED
 
 
 def test_not_an_admin_at_all_is_missing_right():
@@ -153,7 +148,7 @@ def test_telegram_refusal_is_explained():
     assert act(g, bot, alerts.BAN_SILENT, eid) == text("zebegna.ban.is_admin", "en", user="@sender_x")
     bot.ban_error = BadRequest("something else")
     assert act(g, bot, alerts.BAN_SILENT, eid) == text("zebegna.ban.failed", "en", user="@sender_x")
-    assert g.banned == set() and g.evidence.meta(eid).status == PENDING
+    assert g.banned == set() and g.evidence.meta(eid).status == AUTO_REMOVED
 
 
 def test_unknown_sender_cannot_be_banned():
@@ -166,21 +161,48 @@ def test_unknown_sender_cannot_be_banned():
     assert act(g, bot, alerts.BAN, eid) == text("zebegna.ban.unknown_sender", "en", user="?")
 
 
-def test_non_admin_cannot_ban():
+@pytest.mark.parametrize("action", [alerts.BAN, alerts.BAN_ANNOUNCE, alerts.BAN_SILENT,
+                                    alerts.BAN_CANCEL, alerts.UNBAN])
+def test_non_admin_cannot_ban(action):
     g, bot, eid = setup()
-    reply = run(g.on_action(bot, SimpleNamespace(id=SENDER, username="x", first_name="x"),
-                            alerts.BAN_ANNOUNCE, eid, "en"))
-    assert reply == text("zebegna.button.not_admin", "en") and bot.bans == []
+    member = SimpleNamespace(id=SENDER + 1, username="x", first_name="x")
+    reply = run(g.on_action(bot, member, action, eid, "en"))
+    assert reply == text("zebegna.button.not_admin", "en") == "Only group admins can do this."
+    assert bot.bans == [] and bot.edits == [] and bot.group_posts() == []
+
+
+def test_admin_rights_checked_at_click_time():
+    g, bot, eid = setup()
+    prompt, _ = act(g, bot, alerts.BAN, eid)  # an admin when the alert came
+    assert prompt.startswith("Remove @sender_x")
+    bot.admins.remove(ADMIN)  # no longer an admin of that group
+    assert act(g, bot, alerts.BAN_ANNOUNCE, eid) == text("zebegna.button.not_admin", "en")
+    assert bot.bans == [] and bot.group_posts() == []
+
+
+def test_group_owner_can_ban():
+    g, bot, eid = setup()
+    owner = SimpleNamespace(id=OWNER, username="owner", first_name="O")  # status "creator"
+    prompt, kb = act(g, bot, alerts.BAN, eid, owner)
+    assert actions(kb) == ["bana", "bans", "banc"]
+    assert act(g, bot, alerts.BAN_SILENT, eid, owner) == text("zebegna.ban.done_silent", "en", user="@sender_x")
+    assert bot.bans == [(GROUP, SENDER)] and ev("banned_silent", name="@owner") in bot.edits[-1][2]
+
+
+def test_admin_of_another_group_cannot_ban():
+    g, bot, eid = setup()
+    other = ModBot(admins=(ADMIN2,), started=(ADMIN, ADMIN2))
+    assert act(g, other, alerts.BAN, eid) == text("zebegna.button.not_admin", "en")
 
 
 # ---------- ban and announce / silently ----------
 
-def test_ban_and_announce_message_still_in_group():
+def test_ban_and_announce():
     g, bot, eid = setup()
+    assert bot.deleted == [(GROUP, 5)]  # removed first, before anyone pressed anything
     reply = act(g, bot, alerts.BAN_ANNOUNCE, eid)
-    assert bot.bans == [(GROUP, SENDER)] and (GROUP, 5) in bot.deleted  # deleted as part of the ban
-    assert reply == (text("zebegna.ban.done_announced", "en", user="@sender_x") + "\n"
-                     + text("zebegna.ban.message_deleted", "en"))
+    assert bot.bans == [(GROUP, SENDER)] and bot.deleted == [(GROUP, 5)]
+    assert reply == text("zebegna.ban.done_announced", "en", user="@sender_x")
     assert g.evidence.meta(eid).status == REMOVED
     [post] = bot.group_posts()
     assert post == "\n\n".join(text("zebegna.ban.announcement", lg, user="@sender_x") for lg in ("am", "en"))
@@ -195,6 +217,16 @@ def test_ban_and_announce_message_still_in_group():
         assert actions(kw["reply_markup"]) == ["rs", "unban", "sup", "rep"]
 
 
+def test_ban_deletes_message_that_could_not_be_removed():
+    g, bot, eid = setup(can_delete=False)
+    assert g.evidence.meta(eid).status == PENDING and bot.deleted == []
+    bot.can_delete = True  # an admin gave the right meanwhile
+    reply = act(g, bot, alerts.BAN_SILENT, eid)
+    assert (GROUP, 5) in bot.deleted and g.evidence.meta(eid).status == REMOVED
+    assert reply == (text("zebegna.ban.done_silent", "en", user="@sender_x") + "\n"
+                     + text("zebegna.ban.message_deleted", "en"))
+
+
 def test_ban_silently_after_auto_removal():
     g, bot, eid = setup(case=result())
     assert g.evidence.meta(eid).status == AUTO_REMOVED and (GROUP, 5) in bot.deleted
@@ -206,21 +238,22 @@ def test_ban_silently_after_auto_removal():
     assert ev("banned_silent") in body and "kill" not in body
 
 
-def test_ban_kept_message_deletes_it():
+def test_keep_removed_then_ban_keeps_history():
     g, bot, eid = setup()
-    act(g, bot, alerts.KEEP, eid)
-    assert g.evidence.meta(eid).status == KEPT
+    act(g, bot, alerts.KEEP_REMOVED, eid)
+    assert g.evidence.meta(eid).status == REMOVED
     act(g, bot, alerts.BAN_SILENT, eid)
-    assert (GROUP, 5) in bot.deleted and g.evidence.meta(eid).status == REMOVED
+    assert g.evidence.meta(eid).status == REMOVED and bot.bans == [(GROUP, SENDER)]
     body = bot.edits[-1][2]
-    assert body.index(ev("kept")) < body.index(ev("banned_silent"))  # full history
+    assert body.index(ev("kept_removed")) < body.index(ev("banned_silent"))  # full history
 
 
 def test_ban_when_message_already_gone():
     g, bot, eid = setup(delete_error=BadRequest("Message to delete not found"))
+    assert g.evidence.meta(eid).status == AUTO_REMOVED  # gone counts as removed
     reply = act(g, bot, alerts.BAN_SILENT, eid)
     assert bot.bans == [(GROUP, SENDER)] and g.evidence.meta(eid).status == REMOVED
-    assert reply.endswith(text("zebegna.ban.message_deleted", "en"))
+    assert reply == text("zebegna.ban.done_silent", "en", user="@sender_x")
 
 
 def test_announcement_failure_is_reported_and_recorded_as_silent():
@@ -291,7 +324,7 @@ def test_unban_after_mistake():
     assert bot.unbans == [(GROUP, SENDER, True)] and SENDER not in bot.banned
     _, _, body, kw = bot.edits[-1]
     assert ev("banned_silent") in body and ev("unbanned", name="@boss2") in body
-    assert actions(kw["reply_markup"]) == ["rs", "ban", "warn", "mute", "sup", "rep"]  # ⛔ Ban is back
+    assert actions(kw["reply_markup"]) == ["rs", "ban", "sup", "rep"]  # ⛔ Ban is back
     assert "kill" not in body  # still decided: the text stays hidden
     assert g.evidence.meta(eid).status == REMOVED  # the message stays removed
 
@@ -325,10 +358,12 @@ def test_callback_data_parses_and_fits():
 
 
 def test_batch_rows_have_ban_and_fit_telegram_limits():
-    kb = alerts.batch_keyboard([(str(i), PENDING) for i in range(alerts.BATCH_MAX)], "en")
+    kb = alerts.batch_keyboard([(str(i), AUTO_REMOVED) for i in range(alerts.BATCH_MAX)], "en")
     assert sum(len(r) for r in kb.inline_keyboard) <= 100
     assert all(len(r) <= 8 for r in kb.inline_keyboard)
-    assert [b.text for b in kb.inline_keyboard[0]] == ["🗑 1", "✅ 1", "⛔ 1", "⚠️ 1", "🔇 1", "💜 1", "🚩 1"]
+    assert [b.text for b in kb.inline_keyboard[0]] == ["↩️ 1", "✅ 1", "⛔ 1", "💜 1", "🚩 1"]
+    kb = alerts.batch_keyboard([("a", AUTO_REMOVED, True)], "en")
+    assert [b.text for b in kb.inline_keyboard[0]] == ["↩️ 1", "✅ 1", "🔓 1", "💜 1", "🚩 1"]
 
 
 # =====================================================================
@@ -381,14 +416,13 @@ def test_report_never_claims_reported_or_leaks():
 
 
 def test_report_still_in_group_says_report_before_removing():
-    for action in (None, alerts.KEEP):
-        *_, reply = guidance(status_action=action)
-        assert text("zebegna.report.in_group", "en") in reply
-        assert "can't be reported after deletion" in reply
-    for action in (alerts.REMOVE,):
+    *_, reply = guidance(can_delete=False)  # Zebegna could not remove it
+    assert text("zebegna.report.in_group", "en") in reply
+    assert "can't be reported after deletion" in reply
+    for action in (None, alerts.KEEP_REMOVED):  # removed first
         *_, reply = guidance(status_action=action)
         assert text("zebegna.report.in_group", "en") not in reply
-    *_, reply = guidance(case=result())  # removed automatically
+    *_, reply = guidance(case=result())
     assert text("zebegna.report.in_group", "en") not in reply
 
 
@@ -411,10 +445,10 @@ def test_report_without_username_uses_first_name_and_id():
 
 def test_report_is_recorded_but_keeps_text_and_status():
     g, bot, eid, _ = guidance()
-    assert g.evidence.meta(eid).status == PENDING and g._item(eid).body is not None
+    assert g.evidence.meta(eid).status == AUTO_REMOVED and g._item(eid).body is not None
     _, _, body, kw = bot.edits[-1]
     assert ev("report_guide", time="11:21") in body and "<blockquote>" in body
-    assert actions(kw["reply_markup"]) == ["rm", "keep", "ban", "warn", "mute", "sup", "rep"]
+    assert actions(kw["reply_markup"]) == ["rs", "kr", "ban", "sup", "rep"]
 
 
 def test_report_admin_only():
@@ -425,194 +459,30 @@ def test_report_admin_only():
 
 
 # =====================================================================
-# ⚠️ Warn, strikes, 🔇 Mute 24 h, auto-mute (Part 4)
+# ⚠️ Warn and 🔇 Mute are gone from alerts
 # =====================================================================
 
-def flag_more(g, bot, *ids, sender_id=SENDER, username="sender_x", chat_id=GROUP):
-    """More flagged messages (unsure) from the same sender; their evidence ids."""
-    for i in ids:
-        run(g.flag(bot, msg(i, chat_id=chat_id, sender_id=sender_id, sender_username=username), UNSURE))
-    return [g.evidence.find(chat_id, i) for i in ids]
-
-
-def warning(n, user="@sender_x", key="group"):
-    return "\n\n".join(text(f"zebegna.warn.{key}", lg, user=user, n=n, max=3) for lg in ("am", "en"))
-
-
-def test_warn_removes_message_and_posts_strike():
-    g, bot, eid = setup(body=TARGETED)
-    reply = act(g, bot, alerts.WARN, eid)
-    assert (GROUP, 5) in bot.deleted and g.evidence.meta(eid).status == REMOVED
-    assert reply == text("zebegna.warn.done", "en", user="@sender_x", n=1, max=3)
-    [(chat, post, kw)] = [x for x in bot.sent if x[0] == GROUP]
-    assert kw["parse_mode"] == "HTML" and post == warning(1)
-    assert post.endswith("@sender_x, a message from you was removed for breaking this group's "
-                         "rules on harassment. Strike 1 of 3.")
-    for word in ("Hana", "hana_t", "kill", "tonight"):  # no quote, nothing about her
-        assert word not in post
-    assert g.strikes == {(GROUP, SENDER): 1}
-    _, _, body, kw = bot.edits[-1]
-    assert "⚠️ Warned by @boss · strike 1 of 3 · 16:46" in body
-    assert "kill" not in body  # a decision: the text is gone
-    assert actions(kw["reply_markup"]) == ["rs", "ban", "mute", "sup", "rep"]  # no second ⚠️
-
-
-def test_warn_after_auto_removal_does_not_delete_again():
-    g, bot, eid = setup(case=result())
-    n = len(bot.deleted)
-    act(g, bot, alerts.WARN, eid)
-    assert len(bot.deleted) == n and g.strikes[(GROUP, SENDER)] == 1
-    assert g.evidence.meta(eid).status == REMOVED
-
-
-def test_warn_once_per_message():
+def test_no_warn_or_mute_left():
+    for status in alerts.STATUS_ACTIONS:
+        for banned in (False, True):
+            got = actions(alerts.alert_keyboard("e", "en", status, banned))
+            assert "warn" not in got and "mute" not in got
+    for data in ("zb:warn:e", "zb:mute:e", "zb:tog:mute"):
+        assert alerts.parse_callback(data) in (None, ("tog", "mute"))
     g, bot, eid = setup()
-    act(g, bot, alerts.WARN, eid)
-    assert act(g, bot, alerts.WARN, eid) == text("zebegna.warn.already", "en", user="@sender_x")
-    assert g.strikes[(GROUP, SENDER)] == 1 and len(bot.group_posts()) == 1
+    assert not hasattr(g, "strikes") and not hasattr(g, "muted")
+    q = _press(g, bot, f"zb:warn:{eid}", ADMIN)  # an old button: ignored
+    assert q.answers and bot.group_posts() == [] and q.edits == []
+    for lang in LANGS:
+        for key in ("alert.warn_button", "alert.mute_button", "warn.group", "mute.done",
+                    "toggle.mute", "toggle.auto", "alert.remove_button", "alert.keep_button"):
+            with pytest.raises(KeyError):
+                text(f"zebegna.{key}", lang)
 
 
-def test_warn_mentions_sender_without_username():
-    g, bot, eid = setup(sender_username=None, first_name="Ex <b>")
-    act(g, bot, alerts.WARN, eid)
-    [post] = bot.group_posts()
-    assert f'<a href="tg://user?id={SENDER}">Ex &lt;b&gt;</a>, a message from you' in post
-    assert "<b>" not in post
-
-
-def test_warn_needs_delete_right_when_message_still_there():
-    g, bot, eid = setup(can_delete=False)
-    reply = act(g, bot, alerts.WARN, eid)
-    assert reply == text("zebegna.button.no_right", "en")
-    assert g.strikes == {} and bot.group_posts() == [] and g.evidence.meta(eid).status == PENDING
-
-
-def test_warn_refused_after_restore():
-    g, bot, eid = setup(case=result())
-    act(g, bot, alerts.RESTORE, eid)
-    n = len(bot.group_posts())
-    assert act(g, bot, alerts.WARN, eid) == text("zebegna.warn.restored", "en")
-    assert g.strikes == {} and len(bot.group_posts()) == n
-    assert "warn" not in actions(bot.edits[-1][3]["reply_markup"])
-
-
-def test_warn_post_failure_still_counts():
+def test_non_admin_ban_through_the_button():
     g, bot, eid = setup()
-    bot.send_error = BadRequest("not enough rights to send text messages")
-    assert act(g, bot, alerts.WARN, eid) == text("zebegna.warn.post_failed", "en",
-                                                 user="@sender_x", n=1, max=3)
-    assert g.strikes[(GROUP, SENDER)] == 1
-
-
-def test_strikes_per_group_and_user():
-    g, bot, eid = setup()
-    e6, = flag_more(g, bot, 6)
-    e7, = flag_more(g, bot, 7, sender_id=77, username="other")
-    e8, = flag_more(g, bot, 8, chat_id=GROUP - 1)
-    for e in (eid, e6, e7, e8):
-        act(g, bot, alerts.WARN, e)
-    assert g.strikes == {(GROUP, SENDER): 2, (GROUP, 77): 1, (GROUP - 1, SENDER): 1}
-    assert bot.group_posts()[1] == warning(2)
-
-
-def test_three_strikes_auto_mute_off_by_default():
-    g, bot, eid = setup()
-    ids = [eid, *flag_more(g, bot, 6, 7, 8)]
-    assert g.auto_mute(GROUP) is False
-    replies = [act(g, bot, alerts.WARN, e) for e in ids]
-    assert bot.mutes == [] and g.muted == {}
-    assert replies[2] == text("zebegna.warn.done", "en", user="@sender_x", n=3, max=3)
-    posts = [b for c, b, _ in bot.sent if c == GROUP]
-    assert posts[2] == warning(3) and posts[3] == warning(4, key="group_over")
-    assert "Strike 4 (the limit is 3)" in posts[3]
-
-
-def test_three_strikes_auto_mute_on():
-    g, bot, eid = setup()
-    ids = [eid, *flag_more(g, bot, 6, 7)]
-    assert g.toggle(GROUP, "mute") is True
-    act(g, bot, alerts.WARN, ids[0])
-    act(g, bot, alerts.WARN, ids[1])
-    assert bot.mutes == []
-    reply = act(g, bot, alerts.WARN, ids[2])
-    [(chat, uid, perms, until)] = bot.mutes
-    assert (chat, uid) == (GROUP, SENDER) and not perms.can_send_messages
-    assert until.timestamp() == g.clock() + 24 * 3600
-    assert reply.endswith(text("zebegna.warn.auto_muted", "en", user="@sender_x", max=3))
-    body = bot.edits[-1][2]
-    assert "🔇 Muted for 24 h automatically after 3 strikes · 16:46" in body
-    assert bot.group_posts()[-1] == warning(3)  # the mute itself posts nothing
-
-
-def test_auto_mute_without_right_is_explained():
-    g, bot, eid = setup(can_restrict=False)
-    ids = [eid, *flag_more(g, bot, 6, 7)]
-    g.toggle(GROUP, "mute")
-    reply = [act(g, bot, alerts.WARN, e) for e in ids][-1]
-    assert text("zebegna.warn.auto_mute_failed", "en", user="@sender_x", max=3) in reply
-    assert reply.endswith(text("zebegna.mute.no_right", "en", user="@sender_x"))
-    assert bot.mutes == []
-
-
-def test_mute_24h():
-    g, bot, eid = setup()
-    reply = act(g, bot, alerts.MUTE, eid)
-    [(chat, uid, perms, until)] = bot.mutes
-    assert (chat, uid) == (GROUP, SENDER)
-    assert not any(v for v in perms.to_dict().values())  # no permissions at all
-    assert until.timestamp() == g.clock() + 24 * 3600
-    assert reply == text("zebegna.mute.done", "en", user="@sender_x", until="16:46")
-    assert bot.group_posts() == []  # nothing in the group
-    _, _, body, kw = bot.edits[-1]
-    assert ev("muted") in body and "<blockquote>" in body  # not a decision: text stays
-    assert g.evidence.meta(eid).status == PENDING
-    assert act(g, bot, alerts.MUTE, eid) == text("zebegna.mute.already", "en", user="@sender_x",
-                                                 until="16:46")
-    assert len(bot.mutes) == 1
-    g.clock.t += 24 * 3600 + 1  # expired: can mute again
-    act(g, bot, alerts.MUTE, eid)
-    assert len(bot.mutes) == 2
-
-
-def test_mute_missing_right_says_how_to_give_it():
-    g, bot, eid = setup(can_restrict=False)
-    reply = act(g, bot, alerts.MUTE, eid)
-    assert reply == text("zebegna.mute.no_right", "en", user="@sender_x")
-    assert "Ban users" in reply and bot.mutes == []
-
-
-def test_mute_owner_or_admin_refused_kindly():
-    g, bot, eid = setup(owner=SENDER)
-    assert act(g, bot, alerts.MUTE, eid) == text("zebegna.mute.is_owner", "en", user="@sender_x")
-    g, bot, eid = setup()
-    bot.admins.append(SENDER)
-    assert act(g, bot, alerts.MUTE, eid) == text("zebegna.mute.is_admin", "en", user="@sender_x")
-    assert bot.mutes == []
-
-
-def test_mute_banned_sender_says_already_banned():
-    g, bot, eid = setup()
-    act(g, bot, alerts.BAN_SILENT, eid)
-    assert act(g, bot, alerts.MUTE, eid) == text("zebegna.ban.already", "en", user="@sender_x")
-
-
-def test_warn_and_mute_admin_only():
-    g, bot, eid = setup()
-    for action in (alerts.WARN, alerts.MUTE):
-        reply = run(g.on_action(bot, SimpleNamespace(id=SENDER, username="x", first_name="x"),
-                                action, eid, "en"))
-        assert reply == text("zebegna.button.not_admin", "en")
-    assert g.strikes == {} and bot.mutes == []
-
-
-@pytest.mark.parametrize("lang", LANGS)
-def test_auto_mute_toggle_in_settings(lang):
-    g, bot, _ = setup()
-    body, kb = g.settings_view(GROUP, lang)
-    off = text("zebegna.off", lang)
-    assert text("zebegna.settings_prompt", lang, level=text("zebegna.levels.all", lang),
-                auto=text("zebegna.on", lang), note=off, mute=off) == body
-    q = _press(g, bot, "zb:tog:mute", ADMIN)
-    assert g.auto_mute(GROUP) is True and q.edits
-    q = _press(g, bot, "zb:tog:mute", SENDER)  # not an admin
-    assert g.auto_mute(GROUP) is True and q.answers[0][1].get("show_alert")
+    bot.started.add(SENDER + 1)
+    _press(g, bot, f"zb:ban:{eid}", SENDER + 1)
+    [(_, body, _)] = [s for s in bot.sent if s[0] == SENDER + 1]
+    assert body == "Only group admins can do this." and bot.bans == []

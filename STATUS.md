@@ -420,6 +420,28 @@
     (OFF by default).
   - Tests: `test_zebegna_actions.py` (+ updated alert tests); 864 total.
 
+- **Task D** — Zebegna: remove first, admins review after:
+  - Every message that triggers an alert (any severity, rule-based or
+    model-only, at or above the alert level, or via /report) is deleted
+    from the group at once, then the admins are alerted. Nothing waits for
+    an admin. `should_auto_remove` and the /settings auto-remove toggle are
+    gone (/settings: alert level + optional removal line).
+  - Missing Delete messages right (or > 48 h, or Telegram refuses): the
+    alert's first line says so ("⚠️ I could not remove this — give me the
+    Delete messages right: group → Administrators → Zebegna"), the batch
+    line too, and `/status` shows it. ✅ Keep removed then retries.
+  - Buttons: [↩️ Restore] [✅ Keep removed] [⛔ Ban] / [💜 Help the
+    targeted woman] [🚩 Report guidance]. 🗑 Remove, ✅ Keep, ⚠️ Warn and
+    🔇 Mute are removed (with strikes and auto-mute). Batches: same 5 icons.
+  - Every button checks at click time that the presser is the group owner
+    or an admin of that group: otherwise "Only group admins can do this."
+    ⛔ Ban keeps the confirmation, the neutral announcement and 🔓 Unban.
+  - Restore re-posts as before; text visible until a decision, then hidden;
+    every action recorded with who and when.
+  - Tests updated (remove first for all levels, missing delete right,
+    non-admin Ban, ban silently / announce / cancel, restore after remove
+    first); 870 total.
+
 Re-run: `python -m training.load_public && python -m training.train &&
 python -m training.train_gbv && python -m training.evaluate` (or only
 `python -m training.train_gbv && python -m training.evaluate_gbv` for the GBV part).
@@ -492,15 +514,16 @@ Roadmap: Afaan Oromoo and Tigrinya.
   limit; after a restart old alerts are no longer edited, so their text
   stays until the admin deletes the alert); Telegram may keep earlier
   versions on admins' devices if they copied or forwarded them.
-- Zebegna actions (Task C): bans, strikes and mutes made through Zebegna
-  are remembered in memory only (a restart forgets strikes and the 🔓
-  Unban state; Telegram keeps the ban itself). A mute is not undoable from
-  the alert (an admin can lift it in the group's member settings). Report
-  steps are generic: Telegram's menus differ between apps and versions.
-  Amharic ban/warn/mute/report texts and the announcement need
-  native-speaker review. Restore posts the text only (not the
-  photo/file) and as the bot, not the sender. Settings are wiped on restart
-  (auto-remove back to ON).
+- Zebegna remove first (Task D): low-confidence and model-only flags are
+  removed too, so false alarms (see the safe false alarms above) disappear
+  from the group until an admin presses ↩️ Restore; the restored copy is
+  posted by the bot, not the sender (text only, no photo/file). Raising
+  the alert level in /settings limits what is removed. Bans made through
+  Zebegna are remembered in memory only (a restart forgets the 🔓 Unban
+  state; Telegram keeps the ban itself). Report steps are generic:
+  Telegram's menus differ between apps and versions. Amharic ban/report
+  texts, the announcement and the new remove-first texts need
+  native-speaker review. Settings are wiped on restart.
 - Referral `need` / `urgency` / `safe_contact.method` values and the
   evidence upload endpoint are our proposal (`shared/referral_schema.py`,
   AGENTS.md): confirm with the dashboard team. A retried POST can arrive

@@ -26,7 +26,7 @@ from shared import referral_schema
 from shared.content import LANGS, get, text
 from tests.test_zebegna import ADMIN, GROUP, MEMBER, UNSURE, FakeBot, guard, msg, run, user
 from zebegna import alerts
-from zebegna.moderation import should_auto_remove
+from zebegna.moderation import should_alert
 
 SECRET = "berbere"
 
@@ -115,8 +115,8 @@ def test_target_sentence_is_high_threat():
     for ctx in (None, "gasha", "zebegna"):
         r = classify("etach wurejina anagrign alebeleziya egelshalehu", context=ctx)
         assert r["is_abusive"] and r["gbv_types"] == ["threat"] and r["severity"] == "high", r
-    assert should_auto_remove(classify("etach wurejina anagrign alebeleziya egelshalehu",
-                                       context="zebegna"))
+    assert should_alert(classify("etach wurejina anagrign alebeleziya egelshalehu",
+                                 context="zebegna"), "high")  # alerted, so removed first
 
 
 @pytest.mark.parametrize("verb", ["egelshalehu", "egedlshalehu", "emetashalehu", "egodashalehu",

@@ -16,7 +16,7 @@ from shared.content import LANGS, text
 from tests.test_zebegna import (ADMIN, ADMIN2, GROUP, MEMBER, THREAT, UNSURE, Clock, FakeBot,
                                 guard, msg, result, run)
 from zebegna import alerts
-from zebegna.evidence import AUTO_REMOVED, KEPT, PENDING, REMOVED, RESTORED
+from zebegna.evidence import AUTO_REMOVED, PENDING, REMOVED, RESTORED
 
 SECRETS = "berbere, በርበሬ"
 CHAT = 55
@@ -404,7 +404,7 @@ def test_alert_to_every_admin_shows_text():
         assert kw["parse_mode"] == "HTML" and "send nudes" in body.replace("<b>", "").replace("</b>", "")
         assert "<b>" in body  # trigger words in bold
         assert text("types.sexual_harassment.name", "en") in body and "EN-EXPLAIN" in body
-        assert len(kw["reply_markup"].inline_keyboard) == 3
+        assert len(kw["reply_markup"].inline_keyboard) == 2
 
 
 def ev(key, lang="en", name="@boss", time="16:46"):
@@ -413,8 +413,8 @@ def ev(key, lang="en", name="@boss", time="16:46"):
 
 
 @pytest.mark.parametrize("action,status,event", [
-    (alerts.REMOVE, REMOVED, "removed"),
-    (alerts.KEEP, KEPT, "kept"),
+    (alerts.KEEP_REMOVED, REMOVED, "kept_removed"),
+    (alerts.RESTORE, RESTORED, "restored"),
 ])
 def test_decision_hides_text_for_every_admin(action, status, event):
     g, bot = guard(clock=Clock()), FakeBot(admins=(ADMIN, ADMIN2), started=(ADMIN, ADMIN2))
@@ -440,9 +440,9 @@ def test_event_example_wording():
     g, bot = guard(clock=Clock()), FakeBot()
     run(g.flag(bot, msg(5), result(severity="high", confidence="low", reasons=("indirect_threat",))))
     eid = g.evidence.find(GROUP, 5)
-    run(g.on_action(bot, boss(username="admin"), alerts.REMOVE, eid, "en"))
+    run(g.on_action(bot, boss(username="admin"), alerts.KEEP_REMOVED, eid, "en"))
     body = bot.edits[-1][2]
-    assert "🗑 Removed by @admin · 16:46" in body and "Threat · high" in body
+    assert "✅ Kept removed by @admin · 16:46" in body and "Threat · high" in body
 
 
 def test_time_is_ethiopia_time():
@@ -462,7 +462,7 @@ def test_restore_and_keep_removed_hide_text():
         for _, _, body, kw in bot.edits:
             assert "kill" not in body and ev(event) in body
         actions = [b.callback_data.split(":")[1] for row in kw["reply_markup"].inline_keyboard for b in row]
-        assert actions == (["ban", "mute", "sup", "rep"] if event == "restored" else ["rs", "ban", "warn", "mute", "sup", "rep"])
+        assert actions == (["ban", "sup", "rep"] if event == "restored" else ["rs", "ban", "sup", "rep"])
 
 
 def test_support_is_recorded_but_keeps_text():
@@ -470,19 +470,20 @@ def test_support_is_recorded_but_keeps_text():
     run(g.flag(bot, msg(5), UNSURE))
     eid = g.evidence.find(GROUP, 5)
     run(g.on_action(bot, boss(), alerts.SUPPORT, eid, "en"))
-    assert len(bot.edits) == 2 and g.evidence.meta(eid).status == PENDING
+    assert len(bot.edits) == 2 and g.evidence.meta(eid).status == AUTO_REMOVED
     for _, _, body, kw in bot.edits:
         assert ev("support") in body and "<blockquote>" in body  # text still there
         assert [b.callback_data.split(":")[1] for b in kw["reply_markup"].inline_keyboard[0]] == \
-            ["rm", "keep"]
+            ["rs", "kr", "ban"]
 
 
 def test_refused_presses_do_not_edit():
-    g, bot = guard(), FakeBot(started=(ADMIN, MEMBER))
-    run(g.flag(bot, msg(5), UNSURE))
+    g, bot = guard(), FakeBot(started=(ADMIN, MEMBER), can_delete=False)
+    run(g.flag(bot, msg(5), UNSURE))  # could not be removed
     eid = g.evidence.find(GROUP, 5)
-    run(g.on_action(bot, user_member(), alerts.REMOVE, eid, "en"))  # not an admin
+    run(g.on_action(bot, user_member(), alerts.KEEP_REMOVED, eid, "en"))  # not an admin
     run(g.on_action(bot, boss(), alerts.RESTORE, eid, "en"))  # nothing to restore
+    run(g.on_action(bot, boss(), alerts.KEEP_REMOVED, eid, "en"))  # still no Delete right
     assert bot.edits == [] and g.evidence.meta(eid).status == PENDING
 
 
@@ -494,13 +495,13 @@ def test_later_decision_updates_again_and_keeps_history():
     g, bot = guard(clock=Clock()), FakeBot()
     run(g.flag(bot, msg(5), UNSURE))
     eid = g.evidence.find(GROUP, 5)
-    run(g.on_action(bot, boss(), alerts.KEEP, eid, "en"))
-    run(g.on_action(bot, boss(username="other"), alerts.REMOVE, eid, "en"))
+    run(g.on_action(bot, boss(), alerts.KEEP_REMOVED, eid, "en"))
+    run(g.on_action(bot, boss(username="other"), alerts.RESTORE, eid, "en"))
     assert len(bot.edits) == 2
     body, kw = bot.edits[-1][2], bot.edits[-1][3]
-    assert ev("kept") in body and ev("removed", name="@other") in body
-    assert body.index(ev("kept")) < body.index(ev("removed", name="@other"))
-    assert [b.callback_data.split(":")[1] for b in kw["reply_markup"].inline_keyboard[0]] == ["rs"]
+    assert ev("kept_removed") in body and ev("restored", name="@other") in body
+    assert body.index(ev("kept_removed")) < body.index(ev("restored", name="@other"))
+    assert [b.callback_data.split(":")[1] for b in kw["reply_markup"].inline_keyboard[0]] == ["ban"]
 
 
 def test_amharic_admin_gets_amharic_event():
@@ -508,8 +509,8 @@ def test_amharic_admin_gets_amharic_event():
     run(g.flag(bot, msg(5), UNSURE))
     eid = g.evidence.find(GROUP, 5)
     g.copies[eid][0].lang = "am"  # as if the admin's Telegram were in Amharic
-    run(g.on_action(bot, boss(), alerts.KEEP, eid, "en"))
-    assert ev("kept", "am") in bot.edits[-1][2]
+    run(g.on_action(bot, boss(), alerts.KEEP_REMOVED, eid, "en"))
+    assert ev("kept_removed", "am") in bot.edits[-1][2]
 
 
 # ---------- no time limit ----------
@@ -527,7 +528,7 @@ def test_text_not_hidden_by_time_only_by_decision():
     assert bot.edits == []
     it = g._item(eid)
     assert it.body == THREAT  # still shown
-    run(g.on_action(bot, boss(), alerts.KEEP, eid, "en"))
+    run(g.on_action(bot, boss(), alerts.KEEP_REMOVED, eid, "en"))
     assert len(bot.edits) == 2 and all("kill" not in b for _, _, b, _ in bot.edits)
     assert g._item(eid).body is None
 
@@ -535,7 +536,7 @@ def test_text_not_hidden_by_time_only_by_decision():
 def test_no_24h_wording_left():
     for lang in LANGS:
         assert "24" not in text("zebegna.alert.privacy", lang)
-        assert "24 hours" not in text("zebegna.help", lang) or "Mute" in text("zebegna.help", lang)
+        assert "24 hours" not in text("zebegna.help", lang)
         assert "after 24" not in text("zebegna.help", lang)
 
 
@@ -571,7 +572,7 @@ def test_batch_shows_texts_and_hides_only_the_decided_one():
     body, kw = bot.to(ADMIN)[-1]
     assert kw["parse_mode"] == "HTML" and body.count("<blockquote>") == 2
     eid6 = g.evidence.find(GROUP, 6)
-    run(g.on_action(bot, boss(), alerts.REMOVE, eid6, "en"))
+    run(g.on_action(bot, boss(), alerts.KEEP_REMOVED, eid6, "en"))
     batch_edits = [e for e in bot.edits if e[2].count("@boss") and e[2].startswith(
         text("zebegna.batch.header", "en", n=2, group="Test group"))]
     assert {c for c, *_ in batch_edits} == {ADMIN, ADMIN2}
@@ -579,8 +580,8 @@ def test_batch_shows_texts_and_hides_only_the_decided_one():
     assert "you stupid girl" not in edited and "or else" in edited  # only item 1 hidden
     assert edited.count("<blockquote>") == 1
     rows = batch_edits[-1][3]["reply_markup"].inline_keyboard
-    assert [b.callback_data.split(":")[1] for b in rows[0]] == ["rs", "ban", "warn", "mute", "sup", "rep"]
-    assert [b.callback_data.split(":")[1] for b in rows[1]] == ["rm", "keep", "ban", "warn", "mute", "sup", "rep"]
+    assert [b.callback_data.split(":")[1] for b in rows[0]] == ["rs", "ban", "sup", "rep"]
+    assert [b.callback_data.split(":")[1] for b in rows[1]] == ["rs", "kr", "ban", "sup", "rep"]
 
 
 def test_edit_failure_is_tolerated():
@@ -592,6 +593,6 @@ def test_edit_failure_is_tolerated():
     g, bot = guard(), Bot()
     run(g.flag(bot, msg(5), UNSURE))
     eid = g.evidence.find(GROUP, 5)
-    reply = run(g.on_action(bot, boss(), alerts.KEEP, eid, "en"))
-    assert reply == text("zebegna.button.kept", "en", name="@boss")
-    assert g.evidence.meta(eid).status == KEPT
+    reply = run(g.on_action(bot, boss(), alerts.KEEP_REMOVED, eid, "en"))
+    assert reply == text("zebegna.button.kept_removed", "en", name="@boss")
+    assert g.evidence.meta(eid).status == REMOVED

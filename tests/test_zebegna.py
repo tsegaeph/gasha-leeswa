@@ -1,10 +1,12 @@
-"""Zebegna (M4, M4b): alert decisions, auto-removal of clear serious cases
-with Restore / Keep removed, admin-only buttons, /settings toggles, private
-/report, encrypted evidence with expiry, one-time handoff codes, rate limiting,
-nothing stored for safe messages, and run_all. Telegram is replaced by a fake
+"""Zebegna (M4, M4b, remove first): alert decisions, every alerted message
+removed from the group first (any severity) with Restore / Keep removed,
+admin-only buttons, /settings, private /report, encrypted evidence with
+expiry, one-time handoff codes, rate limiting, nothing stored for safe
+messages, and run_all. Telegram is replaced by a fake
 bot. Synthetic data only."""
 
 import asyncio
+import html
 import logging
 import re
 from datetime import datetime, timedelta, timezone
@@ -19,10 +21,10 @@ from shared import handoff as handoff_mod
 from shared.content import LANGS, text
 from shared.handoff import HandoffStore
 from zebegna import alerts, main as zb
-from zebegna.evidence import (AUTO_REMOVED, KEPT, PENDING, REMOVED, RESTORED, EvidenceStore,
+from zebegna.evidence import (AUTO_REMOVED, PENDING, REMOVED, RESTORED, EvidenceStore,
                               load_key, sha256)
 from zebegna.moderation import (AlertLimiter, Cooldown, message_link, possible_concern,
-                                remove_problem, should_alert, should_auto_remove)
+                                remove_problem, should_alert)
 
 GROUP = -1001234567890
 ADMIN, ADMIN2, MEMBER, SENDER = 11, 12, 13, 42
@@ -48,7 +50,7 @@ def result(confidence="medium", severity="high", types=("threat",), reasons=("th
 
 MODEL_ONLY = result(confidence="medium", severity="low", types=("sexual_harassment",),
                     reasons=("type_model",))
-# Unsure case: stays in the group, admins decide (Remove / Keep).
+# Medium severity (rules): removed first like every alerted message.
 UNSURE = result(confidence="medium", severity="medium", types=("sexual_harassment",),
                 reasons=("sexual_words",))
 
@@ -158,27 +160,32 @@ def test_message_link():
     assert message_link(-4567, None, 7) is None  # basic group
 
 
+ROW1 = ["rs", "kr", "ban"]  # ↩️ Restore · ✅ Keep removed · ⛔ Ban
+ROW2 = ["sup", "rep"]  # 💜 Help the targeted woman · 🚩 Report guidance
+ALERT_ACTIONS = ROW1 + ROW2
+
+
 def test_keyboard_and_callbacks():
     kb = alerts.alert_keyboard("abc", "en")
-    assert len(kb.inline_keyboard) == 3  # decisions / sender / help
-    datas = [b.callback_data for row in kb.inline_keyboard for b in row]
-    assert datas == ["zb:rm:abc", "zb:keep:abc", "zb:ban:abc", "zb:warn:abc", "zb:mute:abc",
-                     "zb:sup:abc", "zb:rep:abc"]
-    kb = alerts.alert_keyboard("abc", "en", AUTO_REMOVED)
     assert [[b.text for b in row] for row in kb.inline_keyboard] == [
-        ["↩️ Restore", "✅ Keep removed"], ["⛔ Ban", "⚠️ Warn", "🔇 Mute 24 h"],
+        ["↩️ Restore", "✅ Keep removed", "⛔ Ban"],
         ["💜 Help the targeted woman", "🚩 Report guidance"]]
-    datas += [b.callback_data for row in kb.inline_keyboard for b in row]
-    assert datas[7:] == ["zb:rs:abc", "zb:kr:abc", "zb:ban:abc", "zb:warn:abc", "zb:mute:abc",
-                         "zb:sup:abc", "zb:rep:abc"]
+    datas = [b.callback_data for row in kb.inline_keyboard for b in row]
+    assert datas == ["zb:rs:abc", "zb:kr:abc", "zb:ban:abc", "zb:sup:abc", "zb:rep:abc"]
+    # could not be removed: the same buttons (Keep removed tries again)
+    assert alerts.alert_keyboard("abc", "en", PENDING).to_dict() == kb.to_dict()
     kb = alerts.alert_keyboard("abc", "en", AUTO_REMOVED, banned=True)
-    assert [b.text for b in kb.inline_keyboard[1]] == ["🔓 Unban"]
+    assert [b.text for b in kb.inline_keyboard[0]] == ["↩️ Restore", "✅ Keep removed", "🔓 Unban"]
+    assert [b.text for b in alerts.alert_keyboard("abc", "en", REMOVED).inline_keyboard[0]] == [
+        "↩️ Restore", "⛔ Ban"]
+    assert [b.text for b in alerts.alert_keyboard("abc", "en", RESTORED).inline_keyboard[0]] == ["⛔ Ban"]
     assert all(len(d.encode()) <= 64 for d in datas)
-    assert alerts.parse_callback("zb:rm:abc") == ("rm", "abc")
     assert alerts.parse_callback("zb:rs:abc") == ("rs", "abc")
     assert alerts.parse_callback("zb:lvl:high") == ("lvl", "high")
-    assert alerts.parse_callback("zb:tog:auto") == ("tog", "auto")
-    for bad in ("recipe:shiro", "zb:xx:abc", "zb:rm:", None, "zb"):
+    assert alerts.parse_callback("zb:tog:note") == ("tog", "note")
+    # the old buttons are gone: 🗑 Remove, ✅ Keep (unsure), ⚠️ Warn, 🔇 Mute
+    for bad in ("recipe:shiro", "zb:xx:abc", "zb:rs:", None, "zb", "zb:rm:abc", "zb:keep:abc",
+                "zb:warn:abc", "zb:mute:abc"):
         assert alerts.parse_callback(bad) is None
 
 
@@ -204,52 +211,71 @@ def _actions(kw):
     return [b.callback_data.split(":")[1] for row in kw["reply_markup"].inline_keyboard for b in row]
 
 
-def test_unsure_message_alerts_admins_and_stays():
+def test_unsure_message_is_removed_first_too():
     g, bot = guard(), FakeBot(admins=(ADMIN, ADMIN2), started=(ADMIN, ADMIN2))
     assert run(g.flag(bot, msg(message_id=5), UNSURE)) == zb.ALERTED
-    assert len(g.evidence) == 1
+    assert bot.deleted == [(GROUP, 5)]  # removed before any admin decides
+    eid = g.evidence.find(GROUP, 5)
+    assert g.evidence.meta(eid).status == AUTO_REMOVED
     for admin in (ADMIN, ADMIN2):
         [(body, kw)] = bot.to(admin)
-        assert "Test group" in body and "https://t.me/c/1234567890/5" in body
+        assert "Test group" in body and text("zebegna.alert.auto_removed", "en") in body
         assert "<b>I will kill you</b> tonight" in body  # the text, trigger words in bold
+        assert "https://t.me/c/" not in body  # removed: no link
         assert kw["parse_mode"] == "HTML"
-        assert _actions(kw) == ["rm", "keep", "ban", "warn", "mute", "sup", "rep"]
+        assert _actions(kw) == ALERT_ACTIONS
     assert bot.to(GROUP) == []  # nothing posted in the group
-    assert bot.deleted == []  # unsure cases are never deleted automatically
 
 
-# ---------- auto-remove: clear, serious cases ----------
+# ---------- remove first: every alerted message, any severity ----------
 
-@pytest.mark.parametrize("r,auto", [
-    (result(), True),  # threat, high / medium
-    (result(confidence="high", types=("blackmail",)), True),
-    (result(types=("doxxing",), reasons=("phone_number",)), True),
-    (result(types=("threat", "stalking_control")), True),
-    (result(confidence="low", reasons=("indirect_threat",)), False),  # subtle only
-    (UNSURE, False),  # medium severity
-    (result(severity="medium", types=("stalking_control",)), False),  # no threat
-    (MODEL_ONLY, False),
-    (result(severity="high", reasons=("type_model",)), False),  # model alone, never
-    (result(abusive=False, severity="none", types=()), False),
+@pytest.mark.parametrize("r", [
+    result(),  # threat, high / medium
+    result(confidence="high", types=("blackmail",)),
+    result(types=("doxxing",), reasons=("phone_number",)),
+    result(confidence="low", reasons=("indirect_threat",)),  # subtle only
+    UNSURE,  # medium severity
+    result(severity="medium", types=("stalking_control",)),
+    result(severity="low", types=(), reasons=("insult_words",)),  # low severity
+    MODEL_ONLY,  # model only, possible concern
+    result(severity="high", reasons=("type_model",)),  # model alone
 ])
-def test_auto_remove_decision(r, auto):
-    assert should_auto_remove(r) is auto
+def test_remove_first_for_every_alert(r):
+    g, bot = guard(), FakeBot()
+    assert run(g.flag(bot, msg(9), r)) == zb.ALERTED
+    assert bot.deleted == [(GROUP, 9)]
+    eid = g.evidence.find(GROUP, 9)
+    assert g.evidence.meta(eid).status == AUTO_REMOVED
+    [(body, kw)] = bot.to(ADMIN)
+    assert text("zebegna.alert.auto_removed", "en") in body and _actions(kw) == ALERT_ACTIONS
+    assert ("Possible concern, please review" in body) is possible_concern(r)
 
 
-@pytest.mark.parametrize("text_,auto", [
+@pytest.mark.parametrize("level,removed", [("all", True), ("medium", True), ("high", False)])
+def test_remove_first_follows_alert_level(level, removed):
+    g, bot = guard(), FakeBot()
+    g.levels[GROUP] = level
+    outcome = run(g.flag(bot, msg(9), UNSURE))  # medium severity
+    assert (outcome == zb.ALERTED) is removed and (bot.deleted == [(GROUP, 9)]) is removed
+    if not removed:
+        assert outcome == zb.BELOW_LEVEL and len(g.evidence) == 0
+
+
+@pytest.mark.parametrize("text_,removed", [
     (THREAT, True),
     ("send me 5000 birr or I post your photos", True),
     ("her number is 0911234567", True),
-    ("you will regret this", False),  # indirect threat: confidence low in Zebegna
-    ("send me a photo of you", False),
+    ("you will regret this", True),  # indirect threat: low confidence, still removed first
+    ("send me a photo of you", True),
     (SAFE_TEXT, False),
 ])
-def test_auto_remove_decision_real_engine(text_, auto):
-    from engine.classify import classify
-    assert should_auto_remove(classify(text_, context="zebegna")) is auto
+def test_remove_first_real_engine(text_, removed):
+    g, bot = guard(), FakeBot()
+    run(g.check_message(bot, msg(9, body=text_)))
+    assert (bot.deleted == [(GROUP, 9)]) is removed
 
 
-def test_serious_message_auto_removed_privately():
+def test_serious_message_removed_privately():
     g, bot = guard(), FakeBot(admins=(ADMIN, ADMIN2), started=(ADMIN, ADMIN2))
     assert run(g.check_message(bot, msg(message_id=5))) == zb.ALERTED
     assert bot.deleted == [(GROUP, 5)]  # removed at once
@@ -259,66 +285,79 @@ def test_serious_message_auto_removed_privately():
         [(body, kw)] = bot.to(admin)
         assert text("zebegna.alert.auto_removed", "en") in body
         assert "https://t.me/c/" not in body and "<b>I will kill you</b>" in body
-        assert _actions(kw) == ["rs", "kr", "ban", "warn", "mute", "sup", "rep"]
+        assert _actions(kw) == ALERT_ACTIONS
     assert bot.to(GROUP) == []  # nothing posted in the group by default
 
 
-def test_auto_remove_optional_neutral_line():
+def test_removed_optional_neutral_line():
     g, bot = guard(), FakeBot()
     g.removed_notes[GROUP] = True
 
     async def go():
         await g.flag(bot, msg(1), result())
-        await g.flag(bot, msg(2), result())  # at most one line a minute
+        await g.flag(bot, msg(2), UNSURE)  # at most one line a minute
     run(go())
     [(body, kw)] = bot.to(GROUP)
     assert "A message was removed by Zebegna for admin review." in body
     assert "sender_x" not in body and THREAT not in body and "reply_to_message_id" not in kw
 
 
+NO_RIGHT = ("⚠️ I could not remove this — give me the Delete messages right: "
+            "group → Administrators → Zebegna")
+
+
 @pytest.mark.parametrize("bot,problem", [
     (FakeBot(can_delete=False), "no_right"),
     (FakeBot(bot_status="member", can_delete=False), "no_right"),
     (FakeBot(delete_error=BadRequest("Message can't be deleted")), "failed"),
+    (FakeBot(delete_error=Forbidden("not enough rights")), "no_right"),
 ])
-def test_auto_remove_fallback_alert_only(bot, problem):
+@pytest.mark.parametrize("r", [result(), UNSURE, MODEL_ONLY])
+def test_missing_delete_right_said_at_the_top(bot, problem, r):
     g = guard()
-    assert run(g.flag(bot, msg(4), result())) == zb.ALERTED
+    bot.sent = []
+    assert run(g.flag(bot, msg(4), r)) == zb.ALERTED
     assert bot.deleted == []
     eid = g.evidence.find(GROUP, 4)
     assert g.evidence.meta(eid).status == PENDING
     [(body, kw)] = bot.to(ADMIN)
-    assert text(f"zebegna.alert.auto_{problem}", "en") in body
-    assert "https://t.me/c/1234567890/4" in body
-    assert _actions(kw) == ["rm", "keep", "ban", "warn", "mute", "sup", "rep"]  # admins can still remove by hand
+    first = body.splitlines()[0]
+    assert first == html.escape(text(f"zebegna.alert.not_removed_{problem}", "en"))
+    if problem == "no_right":
+        assert first.startswith(html.escape(NO_RIGHT))
+    assert text("zebegna.alert.auto_removed", "en") not in body
+    assert "https://t.me/c/1234567890/4" in body  # still in the group: link to it
+    assert _actions(kw) == ALERT_ACTIONS
     assert bot.to(GROUP) == []
 
 
-def test_auto_remove_too_old_falls_back():
+@pytest.mark.parametrize("lang", LANGS)
+def test_missing_delete_right_wording(lang):
+    out = alerts.alert_text(result(), "G", None, lang, problem="no_right")
+    assert out.splitlines()[0] == html.escape(text("zebegna.alert.not_removed_no_right", lang))
+    assert "Zebegna" in out.splitlines()[0]
+
+
+def test_too_old_said_at_the_top():
     g, bot = guard(), FakeBot()
     old = datetime.now(timezone.utc) - timedelta(hours=49)
-    assert run(g.flag(bot, msg(4, date=old), result())) == zb.ALERTED
+    assert run(g.flag(bot, msg(4, date=old), UNSURE)) == zb.ALERTED
     assert bot.deleted == []
-    assert text("zebegna.alert.auto_too_old", "en") in bot.to(ADMIN)[0][0]
+    assert bot.to(ADMIN)[0][0].startswith(html.escape(text("zebegna.alert.not_removed_too_old", "en")))
 
 
-def test_auto_remove_already_gone_counts_as_removed():
+def test_already_gone_counts_as_removed():
     g, bot = guard(), FakeBot(delete_error=BadRequest("Message to delete not found"))
     run(g.flag(bot, msg(4), result()))
     assert g.evidence.meta(g.evidence.find(GROUP, 4)).status == AUTO_REMOVED
 
 
-def test_auto_remove_toggle_off_alerts_only():
-    g, bot = guard(), FakeBot()
-    assert g.auto_remove(GROUP) is True  # default ON
-    assert g.toggle(GROUP, "auto") is False
-    assert run(g.flag(bot, msg(4), result())) == zb.ALERTED
-    assert bot.deleted == [] and _actions(bot.to(ADMIN)[0][1]) == ["rm", "keep", "ban", "warn", "mute", "sup", "rep"]
-    assert text("zebegna.alert.auto_removed", "en") not in bot.to(ADMIN)[0][0]
-    assert g.toggle(GROUP, "auto") is True
-    assert g.auto_remove(-100999) is True  # per group
-    with pytest.raises(ValueError):
-        g.toggle(GROUP, "nope")
+def test_no_auto_remove_or_auto_mute_toggle_any_more():
+    g = guard()
+    for name in ("auto", "mute", "nope"):
+        with pytest.raises(ValueError):
+            g.toggle(GROUP, name)
+    assert g.toggle(GROUP, "note") is True and g.removed_note(-100999) is False  # per group
 
 
 def _auto_removed(g, bot, **kw):
@@ -339,10 +378,25 @@ def test_restore_reposts_text_as_bot():
     assert text("zebegna.restored_prefix", "am", who="@sender_x") in body
     m = g.evidence.meta(eid)
     assert m.status == RESTORED and m.reviewed_by == ADMIN
-    # Only once; Keep removed / Remove now just say it was restored.
-    for action in (alerts.RESTORE, alerts.KEEP_REMOVED, alerts.REMOVE, alerts.KEEP):
+    # Only once; Keep removed now just says it was restored.
+    for action in (alerts.RESTORE, alerts.KEEP_REMOVED):
         assert run(g.on_action(bot, user(ADMIN), action, eid, "en")) == "Already reviewed: restored."
     assert len(bot.to(GROUP)) == 1
+
+
+@pytest.mark.parametrize("r", [UNSURE, MODEL_ONLY, result(confidence="low", reasons=("indirect_threat",))])
+def test_restore_after_remove_first(r):
+    """Not only serious cases: anything removed first can be restored."""
+    g, bot = guard(), FakeBot(admins=(ADMIN, ADMIN2), started=(ADMIN, ADMIN2))
+    run(g.flag(bot, msg(3), r))
+    eid = g.evidence.find(GROUP, 3)
+    assert bot.deleted == [(GROUP, 3)]
+    assert run(g.on_action(bot, user(ADMIN2), alerts.RESTORE, eid, "en")).startswith("↩️")
+    [(body, _)] = bot.to(GROUP)
+    assert body.endswith(THREAT) and g.evidence.meta(eid).status == RESTORED
+    for admin in (ADMIN, ADMIN2):  # recorded in every admin's copy, text hidden
+        [last] = [b for c, _, b, _ in bot.edits if c == admin]
+        assert f"↩️ Restored by U{ADMIN2} · " in last and "kill" not in last
 
 
 def test_restore_without_username_and_caption():
@@ -371,20 +425,40 @@ def test_restore_failure_keeps_status():
     assert g.evidence.meta(eid).status == AUTO_REMOVED
 
 
-def test_restore_after_manual_remove():
-    g, bot = guard(), FakeBot()
-    eid = _flagged(g, bot)
-    run(g.on_action(bot, user(ADMIN), alerts.REMOVE, eid, "en"))
+def test_restore_needs_a_removed_message_keep_removed_retries():
+    g, bot = guard(), FakeBot(can_delete=False)
+    run(g.flag(bot, msg(3), UNSURE))  # could not be removed: still in the group
+    eid = g.evidence.find(GROUP, 3)
+    assert run(g.on_action(bot, user(ADMIN), alerts.RESTORE, eid, "en")) == text("zebegna.button.not_removed", "en")
+    # ✅ Keep removed without the right: says how to give it, never silent
+    reply = run(g.on_action(bot, user(ADMIN), alerts.KEEP_REMOVED, eid, "en"))
+    assert reply == text("zebegna.button.no_right", "en") and "Keep removed" in reply
+    assert bot.to(GROUP) == [] and bot.deleted == [] and g.evidence.meta(eid).status == PENDING
+    # the right is given: Keep removed now removes it
+    bot.can_delete = True
+    reply = run(g.on_action(bot, user(ADMIN), alerts.KEEP_REMOVED, eid, "en"))
+    assert reply == text("zebegna.button.kept_removed", "en", name=f"U{ADMIN}")
+    assert bot.deleted == [(GROUP, 3)] and g.evidence.meta(eid).status == REMOVED
+    _, _, body, kw = bot.edits[-1]
+    assert f"✅ Kept removed by U{ADMIN}" in body and "could not remove" not in body
+    assert _actions(kw) == ["rs", "ban"] + ROW2
     assert run(g.on_action(bot, user(ADMIN), alerts.RESTORE, eid, "en")).startswith("↩️")
-    assert g.evidence.meta(eid).status == RESTORED
 
 
-def test_restore_and_keep_removed_need_a_removed_message():
+def test_keep_removed_retry_too_old_or_gone():
     g, bot = guard(), FakeBot()
-    eid = _flagged(g, bot)  # still in the group
-    for action in (alerts.RESTORE, alerts.KEEP_REMOVED):
-        assert run(g.on_action(bot, user(ADMIN), action, eid, "en")) == text("zebegna.button.not_removed", "en")
-    assert bot.to(GROUP) == [] and g.evidence.meta(eid).status == PENDING
+    eid_old = None
+    run(g.flag(bot, msg(3, date=datetime.now(timezone.utc) - timedelta(hours=49)), UNSURE))
+    eid_old = g.evidence.find(GROUP, 3)
+    assert run(g.on_action(bot, user(ADMIN), alerts.KEEP_REMOVED, eid_old, "en")) == text("zebegna.button.too_old", "en")
+    bot2 = FakeBot(can_delete=False)
+    run(g.flag(bot2, msg(4), UNSURE))
+    eid = g.evidence.find(GROUP, 4)
+    bot2.can_delete, bot2.delete_error = True, BadRequest("Message to delete not found")
+    assert run(g.on_action(bot2, user(ADMIN), alerts.KEEP_REMOVED, eid, "en")) == text("zebegna.button.gone", "en")
+    assert g.evidence.meta(eid).status == REMOVED
+    assert remove_problem(True, 47 * 3600) is None and remove_problem(True, 48 * 3600) == "too_old"
+    assert remove_problem(False, 10) == "no_right"
 
 
 def test_keep_removed_marks_reviewed():
@@ -394,8 +468,7 @@ def test_keep_removed_marks_reviewed():
     assert reply == text("zebegna.button.kept_removed", "en", name=f"U{ADMIN}")
     m = g.evidence.meta(eid)
     assert m.status == REMOVED and m.reviewed_by == ADMIN
-    assert run(g.on_action(bot, user(ADMIN), alerts.KEEP_REMOVED, eid, "en")) == "Already reviewed: removed."
-    assert run(g.on_action(bot, user(ADMIN), alerts.REMOVE, eid, "en")) == "Already reviewed: removed."
+    assert run(g.on_action(bot, user(ADMIN), alerts.KEEP_REMOVED, eid, "en")) == "Already reviewed: kept removed."
     assert bot.to(GROUP) == [] and bot.deleted == [(GROUP, 3)]
     # Restore is still possible after Keep removed.
     assert run(g.on_action(bot, user(ADMIN), alerts.RESTORE, eid, "en")).startswith("↩️")
@@ -409,7 +482,7 @@ def test_restore_and_keep_removed_admin_only(action):
     assert g.evidence.meta(eid).status == AUTO_REMOVED and bot.to(GROUP) == []
 
 
-def test_auto_removed_in_batch_get_restore_buttons():
+def test_batch_items_removed_first_with_restore_buttons():
     g, bot = guard(batch_wait=0.01), FakeBot()
 
     async def go():
@@ -417,15 +490,29 @@ def test_auto_removed_in_batch_get_restore_buttons():
             await g.flag(bot, msg(i), UNSURE)
         assert await g.flag(bot, msg(6), result()) == zb.BATCHED  # removed, alert batched
         assert await g.flag(bot, msg(7), UNSURE) == zb.BATCHED
-        assert (GROUP, 6) in bot.deleted
+        assert (GROUP, 6) in bot.deleted and (GROUP, 7) in bot.deleted
         await asyncio.sleep(0.3)  # batch_wait 0.01; generous for a busy CPU
     run(go())
     body, kw = bot.to(ADMIN)[-1]
     rows = kw["reply_markup"].inline_keyboard
-    assert [b.callback_data.split(":")[1] for b in rows[0]] == ["rs", "kr", "ban", "warn", "mute", "sup", "rep"]
-    assert [b.callback_data.split(":")[1] for b in rows[1]] == ["rm", "keep", "ban", "warn", "mute", "sup", "rep"]
-    assert "removed automatically" in body.splitlines()[2]
-    assert "https://t.me/c/1234567890/6" not in body and "https://t.me/c/1234567890/7" in body
+    for row in rows:
+        assert [b.callback_data.split(":")[1] for b in row] == ALERT_ACTIONS
+    assert [b.text for b in rows[0]] == ["↩️ 1", "✅ 1", "⛔ 1", "💜 1", "🚩 1"]
+    assert "removed" in body.splitlines()[2]
+    assert "https://t.me/c/" not in body
+
+
+def test_batch_says_when_not_removed():
+    g, bot = guard(batch_wait=0.01), FakeBot(can_delete=False)
+
+    async def go():
+        for i in range(1, 7):
+            await g.flag(bot, msg(i), UNSURE)
+        await asyncio.sleep(0.3)
+    run(go())
+    body, _ = bot.to(ADMIN)[-1]
+    assert html.escape(text("zebegna.batch.not_removed_no_right", "en")) in body
+    assert "https://t.me/c/1234567890/6" in body
 
 
 def test_caption_is_checked():
@@ -494,6 +581,7 @@ def test_more_than_five_per_minute_are_batched():
     async def go():
         outcomes = [await g.flag(bot, msg(i), result()) for i in range(1, 9)]
         assert outcomes == [zb.ALERTED] * 5 + [zb.BATCHED] * 3
+        assert len(bot.deleted) == 8  # all removed first, batched or not
         assert len(bot.to(ADMIN)) == 5
         await asyncio.sleep(0.05)  # batch flushes after the wait
     run(go())
@@ -502,25 +590,27 @@ def test_more_than_five_per_minute_are_batched():
     body, kw = alerts_[-1]
     assert "3 more messages" in body
     rows = kw["reply_markup"].inline_keyboard
-    assert len(rows) == 3 and all(len(r) == 7 for r in rows)
+    assert len(rows) == 3 and all(len(r) == 5 for r in rows)
     assert len(g.evidence) == 8 and g.batches == {} and g.batch_tasks == {}
 
 
 # ---------- buttons: admins only ----------
 
 def _flagged(g, bot, **kw):
-    """An unsure case: left in the group, Remove / Keep / Help the targeted woman."""
+    """A medium case: removed first, Restore / Keep removed / Ban / Help / Report."""
     run(g.flag(bot, msg(3, **kw), UNSURE))
     return g.evidence.find(GROUP, 3)
 
 
-@pytest.mark.parametrize("action", [alerts.REMOVE, alerts.KEEP, alerts.SUPPORT])
+@pytest.mark.parametrize("action", [alerts.RESTORE, alerts.KEEP_REMOVED, alerts.BAN,
+                                    alerts.SUPPORT, alerts.REPORT])
 def test_buttons_admin_only(action):
     g, bot = guard(), FakeBot(started=(ADMIN, MEMBER))
     eid = _flagged(g, bot)
     reply = run(g.on_action(bot, user(MEMBER), action, eid, "en"))
-    assert reply == text("zebegna.button.not_admin", "en")
-    assert bot.deleted == [] and g.evidence.meta(eid).status == PENDING and len(g.handoff) == 0
+    assert reply == text("zebegna.button.not_admin", "en") == "Only group admins can do this."
+    assert bot.to(GROUP) == [] and g.evidence.meta(eid).status == AUTO_REMOVED
+    assert len(g.handoff) == 0 and bot.edits == []
 
 
 def test_buttons_admin_of_other_group_rejected():
@@ -528,54 +618,12 @@ def test_buttons_admin_of_other_group_rejected():
     eid = _flagged(g, bot)
     other = FakeBot(admins=(ADMIN2,))
     other.sent = bot.sent
-    assert run(g.on_action(other, user(ADMIN), alerts.REMOVE, eid, "en")) == text("zebegna.button.not_admin", "en")
-
-
-def test_remove_deletes_and_marks():
-    g, bot = guard(), FakeBot()
-    eid = _flagged(g, bot)
-    reply = run(g.on_action(bot, user(ADMIN), alerts.REMOVE, eid, "en"))
-    assert reply == text("zebegna.button.removed", "en", name=f"U{ADMIN}")
-    assert bot.deleted == [(GROUP, 3)] and g.evidence.meta(eid).status == REMOVED
-    again = run(g.on_action(bot, user(ADMIN), alerts.REMOVE, eid, "en"))
-    assert again.startswith("Already reviewed") and bot.deleted == [(GROUP, 3)]
-
-
-def test_remove_without_delete_right_explains():
-    for bot in (FakeBot(can_delete=False), FakeBot(bot_status="member")):
-        g = guard()
-        eid = _flagged(g, bot)
-        assert run(g.on_action(bot, user(ADMIN), alerts.REMOVE, eid, "en")) == text("zebegna.button.no_right", "en")
-        assert bot.deleted == [] and g.evidence.meta(eid).status == PENDING
-
-
-def test_remove_too_old_explains():
-    g, bot = guard(), FakeBot()
-    eid = _flagged(g, bot, date=datetime.now(timezone.utc) - timedelta(hours=49))
-    assert run(g.on_action(bot, user(ADMIN), alerts.REMOVE, eid, "en")) == text("zebegna.button.too_old", "en")
-    assert bot.deleted == []
-    assert remove_problem(True, 47 * 3600) is None and remove_problem(True, 48 * 3600) == "too_old"
-    assert remove_problem(False, 10) == "no_right"
-
-
-def test_remove_already_gone():
-    g, bot = guard(), FakeBot(delete_error=BadRequest("Message to delete not found"))
-    eid = _flagged(g, bot)
-    assert run(g.on_action(bot, user(ADMIN), alerts.REMOVE, eid, "en")) == text("zebegna.button.gone", "en")
-
-
-def test_keep_marks_reviewed():
-    g, bot = guard(), FakeBot()
-    eid = _flagged(g, bot)
-    assert run(g.on_action(bot, user(ADMIN), alerts.KEEP, eid, "en")) == text("zebegna.button.kept", "en", name=f"U{ADMIN}")
-    m = g.evidence.meta(eid)
-    assert m.status == KEPT and m.reviewed_by == ADMIN and bot.deleted == []
-    assert run(g.on_action(bot, user(ADMIN), alerts.KEEP, eid, "en")) == "Already reviewed: kept."
+    assert run(g.on_action(other, user(ADMIN), alerts.RESTORE, eid, "en")) == text("zebegna.button.not_admin", "en")
 
 
 def test_expired_alert_button():
     g, bot = guard(), FakeBot()
-    assert run(g.on_action(bot, user(ADMIN), alerts.REMOVE, "nope", "en")) == text("zebegna.button.expired", "en")
+    assert run(g.on_action(bot, user(ADMIN), alerts.RESTORE, "nope", "en")) == text("zebegna.button.expired", "en")
 
 
 def test_send_support_creates_one_time_link():
@@ -662,12 +710,10 @@ def test_status_text():
     g = guard()
     out = run(g.status_text(FakeBot(), GROUP, "en"))
     assert "Protection: On" in out and "Delete Messages right: Yes" in out and "all flagged" in out
-    assert "Auto-remove serious cases: ON\n" in out + "\n"
+    assert text("zebegna.remove_first_on", "en") in out
     out = run(g.status_text(FakeBot(bot_status="member", can_delete=False), GROUP, "en"))
     assert "Protection: Off" in out and "Delete Messages right: No" in out
-    assert "I need the Delete Messages right" in out
-    g.toggle(GROUP, "auto")
-    assert "Auto-remove serious cases: OFF" in run(g.status_text(FakeBot(), GROUP, "en"))
+    assert NO_RIGHT.replace("I could not remove this", "Flagged messages: I can NOT remove them") in out
 
 
 # ---------- /settings ----------
@@ -677,18 +723,16 @@ def test_settings_view_and_toggles(lang):
     g = guard()
     body, kb = g.settings_view(GROUP, lang)
     datas = [row[0].callback_data for row in kb.inline_keyboard]
-    assert datas == ["zb:lvl:all", "zb:lvl:medium", "zb:lvl:high", "zb:tog:auto", "zb:tog:note",
-                     "zb:tog:mute"]
-    assert kb.inline_keyboard[5][0].text.endswith(text("zebegna.off", lang))  # auto-mute OFF by default
+    assert datas == ["zb:lvl:all", "zb:lvl:medium", "zb:lvl:high", "zb:tog:note"]
     on, off = text("zebegna.on", lang), text("zebegna.off", lang)
     assert kb.inline_keyboard[0][0].text.startswith("• ")  # current level marked
-    assert kb.inline_keyboard[3][0].text.endswith(on) and kb.inline_keyboard[4][0].text.endswith(off)
-    g.toggle(GROUP, "auto")
+    assert kb.inline_keyboard[3][0].text.endswith(off)  # removal note OFF by default
+    assert body == text("zebegna.settings_prompt", lang, level=text("zebegna.levels.all", lang), note=off)
     g.toggle(GROUP, "note")
     g.levels[GROUP] = "high"
     body, kb = g.settings_view(GROUP, lang)
     assert kb.inline_keyboard[2][0].text.startswith("• ")
-    assert kb.inline_keyboard[3][0].text.endswith(off) and kb.inline_keyboard[4][0].text.endswith(on)
+    assert kb.inline_keyboard[3][0].text.endswith(on)
     assert text("zebegna.levels.high", lang) in body
 
 
@@ -716,19 +760,19 @@ def _press(g, bot, data, uid):
 
 def test_settings_toggle_button_admin_only():
     g, bot = guard(), FakeBot(admins=(ADMIN,))
-    q = _press(g, bot, "zb:tog:auto", MEMBER)
-    assert g.auto_remove(GROUP) is True and q.edits == []
+    q = _press(g, bot, "zb:tog:note", MEMBER)
+    assert g.removed_note(GROUP) is False and q.edits == []
     assert q.answers[0][1].get("show_alert")
-    q = _press(g, bot, "zb:tog:auto", ADMIN)
-    assert g.auto_remove(GROUP) is False
-    [(body, kw)] = q.edits
-    assert "Auto-remove serious cases: OFF" in body and kw["reply_markup"]
-    _press(g, bot, "zb:tog:note", ADMIN)
+    q = _press(g, bot, "zb:tog:note", ADMIN)
     assert g.removed_note(GROUP) is True
+    [(body, kw)] = q.edits
+    assert "Neutral line in the group after a removal: ON" in body and kw["reply_markup"]
     _press(g, bot, "zb:lvl:medium", ADMIN)
     assert g.level(GROUP) == "medium"
-    _press(g, bot, "zb:tog:bogus", ADMIN)
-    assert g.auto_remove(GROUP) is False and g.removed_note(GROUP) is True
+    for bogus in ("zb:tog:bogus", "zb:tog:auto", "zb:tog:mute"):
+        q = _press(g, bot, bogus, ADMIN)
+        assert q.answers[0][1].get("show_alert")
+    assert g.removed_note(GROUP) is True
 
 
 # ---------- private /report ----------
@@ -743,13 +787,14 @@ def test_report_deleted_and_confirmed_privately():
     key = run(g.report(bot, cmd, cmd.from_user, "en"))
     assert key == "report_sent"
     assert (GROUP, 50) in bot.deleted  # the /report command is gone at once
+    assert (GROUP, 8) in bot.deleted  # the reported message: removed first
     assert bot.to(MEMBER) == [(text("zebegna.report_sent", "en"), {})]
     assert bot.to(GROUP) == []  # nothing in the group
     [(body, _)] = bot.to(ADMIN)
     assert text("zebegna.alert.reported", "en") in body
 
 
-def test_report_serious_message_is_auto_removed():
+def test_report_serious_message_is_removed():
     g, bot = guard(), FakeBot(started=(ADMIN, MEMBER))
     cmd = _report_cmd(msg(8))
     assert run(g.report(bot, cmd, cmd.from_user, "en")) == "report_sent"
