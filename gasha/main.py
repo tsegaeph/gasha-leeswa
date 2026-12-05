@@ -14,6 +14,12 @@ Privacy: sessions live in memory only. Forwarded text is kept in the session
 (memory only) for her evidence report and is dropped on /clear or after 30
 minutes; it is never logged or written to disk. Evidence PDFs are built in
 memory, sent, and dropped. The secret word is never logged.
+
+Contact consent (🤝 Get support): her @username or phone number is read
+only if she chooses to share it; the message with a typed or shared number
+is deleted from the chat at once (like the secret word), the number is kept
+in the check-in (memory only) and sent only in the referral's "contact"
+field. Never in the PDF, never in logs.
 """
 
 from __future__ import annotations
@@ -24,7 +30,7 @@ import logging
 from datetime import datetime, timezone
 
 from telegram import (BotCommand, InlineKeyboardButton, InlineKeyboardMarkup,
-                      Message, Update)
+                      Message, ReplyKeyboardRemove, Update)
 from telegram.error import TelegramError
 from telegram.ext import (Application, CallbackQueryHandler, CommandHandler,
                           ContextTypes, MessageHandler, filters)
@@ -110,13 +116,14 @@ async def delete_all(context: ContextTypes.DEFAULT_TYPE, chat_id: int, ids: list
             log.warning("delete_messages failed: %s", type(e).__name__)
 
 
-async def delete_secret_word(context: ContextTypes.DEFAULT_TYPE, s: Session, message_id: int) -> bool:
-    """Delete the message that held the secret word. Returns True if deleted;
-    on failure it stays tracked, so /clear tries again."""
+async def delete_secret_word(context: ContextTypes.DEFAULT_TYPE, s: Session, message_id: int,
+                             what: str = "secret-word") -> bool:
+    """Delete her message that held the secret word (or her phone number).
+    Returns True if deleted; on failure it stays tracked, so /clear tries again."""
     try:
         await with_retry(context.bot.delete_message, s.chat_id, message_id, log=log)
     except TelegramError as e:
-        log.warning("secret-word message not deleted: %s", type(e).__name__)
+        log.warning("%s message not deleted: %s", what, type(e).__name__)
         return False
     if message_id in s.message_ids:
         s.message_ids.remove(message_id)
@@ -215,7 +222,8 @@ async def clear_chat(context: ContextTypes.DEFAULT_TYPE, s: Session, lang: str) 
     _routes(context.application.bot_data).remove_chat(chat_id)
     await delete_all(context, chat_id, ids)
     await with_retry(context.bot.send_message, chat_id,
-                     disguise.random_recipe(lang) + "\n\n" + text("cleared", lang), log=log)
+                     disguise.random_recipe(lang) + "\n\n" + text("cleared", lang),
+                     reply_markup=ReplyKeyboardRemove(), log=log)  # the phone keyboard, if shown
 
 
 # ---------- messages ----------
@@ -225,9 +233,13 @@ async def on_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
     msg = update.effective_message
     s = store.get(update.effective_chat.id)
     s.track(msg.message_id)
+    forwarded = getattr(msg, "forward_origin", None) is not None
+    if s.unlocked and s.checkin is not None and s.checkin.step == support.PHONE and not forwarded:
+        await on_phone_input(update, context, s)
+        return
     body = msg.text or msg.caption
     action = disguise.route(body, context.application.bot_data[SECRET], s.unlocked,
-                            forwarded=msg.forward_origin is not None)
+                            forwarded=forwarded)
 
     if action == disguise.UNLOCK:
         s.unlocked = True
@@ -400,25 +412,60 @@ async def on_checkin(context: ContextTypes.DEFAULT_TYPE, s: Session, q, data: st
     if c.step in (support.SENDING,):
         await q.answer()
         return
-    outcome = support.answer(c, data, has_evidence=bool(s.evidence))
+    was_phone = c.step == support.PHONE
+    user = getattr(q, "from_user", None)
+    outcome = support.answer(c, data, has_evidence=bool(s.evidence),
+                             username=getattr(user, "username", None))
     if outcome == support.STALE:
         await q.answer(text("actions.expired", lang))
         return
     await q.answer()
     if outcome == support.DECLINED:
-        s.checkin = None  # her answers are dropped: nothing is sent
+        s.checkin = None  # her answers (and any contact) are dropped: nothing is sent
         await with_retry(q.edit_message_text, text("support.declined", lang), log=log)
+        if was_phone:  # take the phone keyboard away
+            await send(context, s, text("support.declined", lang), reply_markup=ReplyKeyboardRemove())
         return
     if outcome == support.SEND:
         await with_retry(q.edit_message_text, text("support.sending", lang), log=log)
         await deliver_referral(context, s, lang)
         return
-    body, kb = support.question(c, lang)
+    if outcome == support.ASK_PHONE:  # a reply keyboard needs a new message
+        await with_retry(q.edit_message_text, text("support.phone_chosen", lang), log=log)
+        body, kb = support.question(c, lang)
+        await send(context, s, body, reply_markup=kb)
+        return
+    body, kb = support.question(c, lang, s.results())
     if outcome == support.DANGER_NOW:  # police 991 first, then go on
         await with_retry(q.edit_message_text, text("support.danger_now", lang), log=log)
         await send(context, s, body, reply_markup=kb)
     else:
         await with_retry(q.edit_message_text, body, reply_markup=kb, log=log)
+
+
+async def on_phone_input(update: Update, context: ContextTypes.DEFAULT_TYPE, s: Session) -> None:
+    """Her answer at the phone step: a shared contact, a typed number, or a
+    reply-keyboard button. The message is deleted at once (it may hold her
+    number); the number is never logged."""
+    msg = update.effective_message
+    lang = _lang(context, s, update)
+    contact = getattr(msg, "contact", None)
+    raw = getattr(contact, "phone_number", None) if contact is not None else msg.text
+    await delete_secret_word(context, s, msg.message_id, what="phone-number")
+    c = s.checkin
+    outcome = support.phone_input(c, raw, lang)
+    raw = None  # noqa: F841 - nothing kept but the check-in's copy
+    if outcome == support.DECLINED:
+        s.checkin = None
+        await send(context, s, text("support.declined", lang), reply_markup=ReplyKeyboardRemove())
+        return
+    if outcome == support.PHONE_INVALID:
+        await send(context, s, text("support.phone_invalid", lang), reply_markup=support.phone_keyboard(lang))
+        return
+    key = "support.phone_ok" if outcome == support.PHONE_OK else "support.phone_gasha_instead"
+    await send(context, s, text(key, lang), reply_markup=ReplyKeyboardRemove())
+    body, kb = support.question(c, lang)
+    await send(context, s, body, reply_markup=kb)
 
 
 def _referral_opts(context: ContextTypes.DEFAULT_TYPE) -> dict:
@@ -433,7 +480,7 @@ async def deliver_referral(context: ContextTypes.DEFAULT_TYPE, s: Session, lang:
     c = s.checkin
     if c.request is None:
         c.request = referral.build_request(
-            s.results(), c.need, c.urgency, support.WINDOWS[c.window], method=c.method,
+            s.results(), c.need, c.urgency, support.WINDOWS[c.window], contact=c.contact,
             referral_consent=True, evidence_consent=c.share_evidence,
             evidence_shared=c.share_evidence, ref=referral.new_ref())
     req = c.request
@@ -441,7 +488,7 @@ async def deliver_referral(context: ContextTypes.DEFAULT_TYPE, s: Session, lang:
     try:
         await referral.send_request(req, **opts)
     except (referral.ReferralError, ValueError) as e:
-        log.warning("referral not delivered: %s", type(e).__name__)
+        log.warning("referral not delivered: %s", type(e).__name__)  # type only: never the request
         c.step = support.FAILED  # answers kept for Try again
         if _store(context).peek(s.chat_id) is s:
             await send(context, s, text("support.down", lang), reply_markup=support.retry_keyboard(lang))

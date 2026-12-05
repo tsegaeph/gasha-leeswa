@@ -130,7 +130,7 @@ class Harness:
         self.press(support.ACT_SUPPORT)
         self.press(f"sup:danger:{danger}")
         self.press("sup:need:protection")
-        self.press("sup:method:telegram_message")
+        self.press("sup:method:gasha")
         self.press("sup:window:morning")
 
 
@@ -173,7 +173,7 @@ def test_flow_text_in_both_languages(lang):
 
 
 def test_consent_text_promises_no_names_no_messages():
-    assert "no names, no messages" in text("support.consent_referral", "en")
+    assert "no names, no messages" in text("support.consent_referral", "en").lower()
 
 
 # ---------- references ----------
@@ -372,16 +372,19 @@ def test_checkin_full_path_to_mock_with_evidence(dashboard):
     assert h.bot.bodies()[-1] == text("support.need_q", "en")
     h.press("sup:need:medical")
     assert h.edits[-1][0] == text("support.method_q", "en")
-    h.press("sup:method:callback")
+    h.press("sup:method:gasha")
     assert h.edits[-1][0] == text("support.window_q", "en")
     h.press("sup:window:evening")
-    assert h.edits[-1][0] == text("support.consent_referral", "en")
+    consent = h.edits[-1][0]
+    assert consent.startswith("Send a support request") and "through Gasha only" in consent
+    assert "Threat 1" in consent and "Blackmail 1" in consent and "now — you are in danger" in consent
     h.press("sup:c1:yes")
     assert h.edits[-1][0] == text("support.consent_evidence", "en")
     h.press("sup:c2:yes")
     (req,) = server.store.all()
     assert req["need"] == "medical" and req["urgency"] == "immediate"
-    assert req["safe_contact"] == {"method": "callback", "window": "17:00-20:00"}
+    assert req["safe_contact"] == {"method": "telegram_message", "window": "17:00-20:00"}
+    assert req["contact"] == {"method": "gasha"}
     assert req["abuse_summary"]["threat"] == 1 and req["abuse_summary"]["blackmail"] == 1
     assert req["consent"] == {"referral": True, "evidence": True} and req["evidence_shared"]
     assert req["evidence"] == "yes"
@@ -411,7 +414,7 @@ def test_checkin_no_danger_no_evidence_consent(dashboard):
     assert req["evidence_shared"] is False and req["evidence"] == "no"
     assert server.store.get_evidence(req["ref"]) is None
     assert req["ref"] in h.bot.bodies()[-1]
-    assert text("support.sent", "am", ref=req["ref"], how=text("support.how.telegram_message", "am"),
+    assert text("support.sent", "am", ref=req["ref"], how=text("support.how.gasha", "am"),
                 window=text("support.window.morning", "am")) == h.bot.bodies()[-1]
 
 
@@ -434,7 +437,7 @@ def test_declining_at_each_step_sends_nothing(dashboard, step):
     h = Harness(dashboard=url)
     h.unlock_and_forward(THREAT)
     answers = [("danger", "sup:danger:no"), ("need", "sup:need:legal"),
-               ("method", "sup:method:telegram_message"), ("window", "sup:window:afternoon"),
+               ("method", "sup:method:gasha"), ("window", "sup:window:afternoon"),
                ("c1", "sup:c1:yes")]
     h.press(support.ACT_SUPPORT)
     for name, data in answers:

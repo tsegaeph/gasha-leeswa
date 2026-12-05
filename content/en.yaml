@@ -237,17 +237,67 @@ support:
     counselling: 💬 Counselling
     legal: ⚖️ Legal
   method_q: |-
-    How can a caseworker reach you safely?
-    (Callback: the caseworker writes here first to arrange a call. Your phone number is never sent.)
+    How can a caseworker reach you?
+
+    💬 Through Gasha only — the caseworker writes to you here. Nothing about you is shared. (Safest)
+    👤 Your Telegram username is shared, so they can message you directly.
+    📞 Your phone number is shared, so they can call you.
   method:
-    telegram_message: 💬 Telegram message
-    callback: 📞 Callback
+    gasha: 💬 Through Gasha only (safest)
+    username: 👤 Share my Telegram username
+    phone: 📞 Call me (share my phone number)
+  no_username: |-
+    You don't have a Telegram username, so there is nothing to share — that is completely fine.
+    (You can create one later in Telegram Settings if you want.)
+
+    How else can a caseworker reach you?
+  phone_safe_q: |-
+    📞 Before you share your number:
+    Is this phone safe? Does anyone else check or answer it?
+  phone_safe_yes: ✅ Yes, only I use it
+  phone_safe_no: ⚠️ Someone else may check it
+  phone_unsafe: |-
+    Thank you for telling me. Then a call could put you at risk.
+    I recommend 💬 Through Gasha: the caseworker writes to you here, nothing about you is shared, and /clear removes it.
+    It is your choice — you can still ask for a call.
+  phone_unsafe_gasha: 💬 Through Gasha (recommended)
+  phone_unsafe_call: 📞 Call me anyway
+  phone_chosen: 📞 A phone call.
+  phone_q: |-
+    Tap 📱 Share my number below, or type your number (for example 0911 23 45 67).
+    I will delete your message with the number from this chat right away.
+  phone_share_button: 📱 Share my number
+  phone_gasha_button: 💬 Through Gasha instead
+  phone_invalid: |-
+    That does not look like an Ethiopian mobile number (09… or 07…, 10 digits, or +2519… / +2517…). I deleted your message.
+    Please try again, or tap 💬 Through Gasha instead.
+  phone_ok: ✅ Thank you. I deleted your message with the number from this chat.
+  phone_gasha_instead: 💬 OK — the caseworker will write to you here, through Gasha only.
   window_q: When is a safe time to reach you?
   window:
     morning: 🌅 Morning (8–12)
     afternoon: ☀️ Afternoon (12–17)
     evening: 🌙 Evening (17–20)
-  consent_referral: Send a support request to a caseworker? Only these answers and the abuse counts are shared — no names, no messages.
+  consent_referral: |-
+    Send a support request to a caseworker?
+
+    Exactly this will be shared:
+    • Need: {need}
+    • Urgency: {urgency}
+    • Abuse counts: {counts}
+    • How to reach you: {contact}
+    • Safe time: {window}
+
+    No names, no messages.
+  urgency:
+    immediate: now — you are in danger
+    soon: soon
+  share:
+    gasha: through Gasha only (nothing about you is shared)
+    username: your Telegram username {masked}
+    phone: your phone number {masked}
+    counts: "{counts}; highest severity: {severity}"
+    no_counts: none
   consent_evidence: Also share your evidence report with the caseworker? It includes the text of the messages you forwarded here.
   yes_send: ✅ Yes, send
   no_send: ✖️ No, don't send
@@ -261,8 +311,9 @@ support:
 
     A caseworker will contact you {how}, {window}. Keep this reference: you can mention it to EWLA (7711) or the police (991).
   how:
-    telegram_message: with a message here
-    callback: here first, to arrange a call
+    gasha: with a message here
+    username: with a Telegram message to your username
+    phone: with a phone call
   evidence_shared: 📄 Your evidence report was shared with the caseworker.
   evidence_failed: Your request was sent, but I could not share the evidence report just now. That is OK — the caseworker can ask you for it, and you can always make it yourself with 📄 Evidence report.
   down: |-

@@ -30,6 +30,7 @@ import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from shared.contact import mask
 from shared.referral_schema import FIELDS, GBV_TYPES, validate
 
 PATH = "/api/requests"
@@ -91,10 +92,12 @@ def describe(req: dict) -> str:
     s = req["abuse_summary"]
     counts = ", ".join(f"{t} {s[t]}" for t in GBV_TYPES if s.get(t)) or "no counts"
     c = req["safe_contact"]
+    how = req.get("contact") or {"method": "gasha"}
+    shown = mask(how["method"], how.get("value"))  # never print the contact itself
     return "\n".join([
         f"── referral {req['ref']} ──",
         f"  need:      {req['need']}   urgency: {req['urgency']}",
-        f"  contact:   {c['method']}, {c['window']}",
+        f"  contact:   {c['method']}, {c['window']} ({how['method']}{' ' + shown if shown else ''})",
         f"  abuse:     {counts}; severity {s['severity']}",
         f"  evidence:  shared={req['evidence_shared']}   "
         f"consent: referral={req['consent']['referral']}, evidence={req['consent']['evidence']}",
@@ -169,7 +172,7 @@ def make_handler(store: Store, out=sys.stdout):
             if errors:
                 print(f"✗ rejected: {'; '.join(errors)}", file=out, flush=True)
                 return self._json(400, {"ok": False, "errors": errors})
-            req = {k: req[k] for k in FIELDS}
+            req = {k: req[k] for k in FIELDS if k in req}
             if not store.add(req):
                 print(f"↺ duplicate {req['ref']} (client retry), not stored again", file=out, flush=True)
                 return self._json(200, {"ok": True, "ref": req["ref"], "duplicate": True})

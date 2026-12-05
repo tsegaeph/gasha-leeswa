@@ -2,7 +2,11 @@
 
 POST {DASHBOARD_URL}/api/requests with the JSON contract in AGENTS.md
 (shared/referral_schema.py). Only counts by GBV type and the highest
-severity are sent: no names, phone numbers or message text.
+severity are sent: no names or message text. Contact details (her @username
+or phone number) go only in the optional "contact" field, and only when she
+chose that way to be reached; they are never logged.
+
+Every POST carries "Authorization: Bearer <DASHBOARD_API_TOKEN>" (.env).
 
 Slow connections (like shared.botutil): 30 s timeouts, up to 3 attempts
 with backoff 1 s, 2 s on network errors, timeouts, 429 and 5xx answers; a
@@ -60,6 +64,20 @@ def dashboard_url() -> str:
     return (os.getenv("DASHBOARD_URL") or DEFAULT_DASHBOARD_URL).strip().rstrip("/")
 
 
+def api_token() -> str | None:
+    """DASHBOARD_API_TOKEN from the environment / .env (None if unset)."""
+    from dotenv import load_dotenv
+
+    load_dotenv(ENV_PATH)
+    token = (os.getenv("DASHBOARD_API_TOKEN") or "").strip()
+    return token if token and not token.startswith("replace-with") else None
+
+
+def _headers(token: str | None) -> dict:
+    token = token if token is not None else api_token()
+    return {"Authorization": f"Bearer {token}"} if token else {}
+
+
 def new_ref() -> str:
     """A random reference like GSH-7K2M9QXA: GSH- plus 8 uppercase letters
     or digits (36^8 ≈ 2.8e12, so collisions are practically impossible).
@@ -86,9 +104,14 @@ def abuse_summary(results: list[dict]) -> dict:
 def build_request(results: list[dict], need: str, urgency: str, window: str, *,
                   referral_consent: bool, evidence_consent: bool = False,
                   evidence_shared: bool = False, method: str = "telegram_message",
-                  ref: str | None = None, now: datetime | None = None) -> dict:
+                  contact: dict | None = None, ref: str | None = None,
+                  now: datetime | None = None) -> dict:
     """The referral JSON. Raises ValueError if it breaks the contract (also
-    when she has not consented to the referral)."""
+    when she has not consented to the referral). `contact`: {"method":
+    "gasha"} or {"method": "username"|"phone", "value": ...}; it sets
+    safe_contact.method ("callback" for a phone, else "telegram_message")."""
+    if contact is not None:
+        method = "callback" if contact.get("method") == "phone" else "telegram_message"
     created = (now or datetime.now(EAT)).astimezone(EAT).replace(microsecond=0)
     req = {
         "ref": ref or new_ref(),
@@ -100,6 +123,8 @@ def build_request(results: list[dict], need: str, urgency: str, window: str, *,
         "consent": {"referral": bool(referral_consent), "evidence": bool(evidence_consent)},
         "created_at": created.isoformat(),
     }
+    if contact is not None:
+        req["contact"] = dict(contact)
     errors = validate(req)
     if errors:
         raise ValueError("; ".join(errors))
@@ -149,7 +174,7 @@ async def _post(url: str, what: str, *, attempts: int, backoff: float,
 
 async def send_request(req: dict, base_url: str | None = None, *, attempts: int = SEND_ATTEMPTS,
                        backoff: float = BACKOFF, transport: httpx.AsyncBaseTransport | None = None,
-                       timeout: httpx.Timeout = TIMEOUT) -> dict:
+                       timeout: httpx.Timeout = TIMEOUT, api_token: str | None = None) -> dict:
     """POST the referral; return the dashboard's JSON answer.
     Raises ValueError before sending if `req` breaks the contract, and
     ReferralError if it cannot be delivered. Never logs the request."""
@@ -158,17 +183,19 @@ async def send_request(req: dict, base_url: str | None = None, *, attempts: int 
         raise ValueError("; ".join(errors))
     url = (base_url or dashboard_url()).rstrip("/") + PATH
     return await _post(url, "referral", attempts=attempts, backoff=backoff,
-                       transport=transport, timeout=timeout, json=req)
+                       transport=transport, timeout=timeout, json=req,
+                       headers=_headers(api_token))
 
 
 async def upload_evidence(ref: str, pdf: bytes, base_url: str | None = None, *,
                           attempts: int = SEND_ATTEMPTS, backoff: float = BACKOFF,
                           transport: httpx.AsyncBaseTransport | None = None,
-                          timeout: httpx.Timeout = TIMEOUT) -> dict:
+                          timeout: httpx.Timeout = TIMEOUT, api_token: str | None = None) -> dict:
     """Upload the evidence PDF for referral `ref` (only with her evidence
     consent): multipart/form-data, field "file". Raises ReferralError if it
     cannot be delivered. The PDF lives only in memory."""
     url = (base_url or dashboard_url()).rstrip("/") + EVIDENCE_PATH.format(ref=ref)
     files = {"file": (EVIDENCE_FILENAME, pdf, "application/pdf")}
     return await _post(url, "evidence upload", attempts=attempts, backoff=backoff,
-                       transport=transport, timeout=timeout, files=files)
+                       transport=transport, timeout=timeout, files=files,
+                       headers=_headers(api_token))
