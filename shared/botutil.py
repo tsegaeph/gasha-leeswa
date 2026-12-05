@@ -85,12 +85,36 @@ async def with_retry(call, *args, attempts: int = SEND_ATTEMPTS, backoff: float 
         await asyncio.sleep(wait)
 
 
+CONFLICT_MESSAGE = "Another copy of this bot is running with the same token — stop it."
+
+
+def is_conflict(err: BaseException) -> bool:
+    """Telegram's Conflict: two processes poll getUpdates with one token."""
+    from telegram.error import Conflict
+
+    return isinstance(err, Conflict)
+
+
+def make_polling_error_callback(log):
+    """error_callback for Updater.start_polling (errors while fetching updates)."""
+    def on_polling_error(err) -> None:
+        if is_conflict(err):
+            log.error(CONFLICT_MESSAGE)
+        elif is_network_error(err):
+            log.warning("network: %s (slow connection; will keep polling)", type(err).__name__)
+        else:
+            log.error("polling error: %s", type(err).__name__)
+    return on_polling_error
+
+
 def make_error_handler(log):
     """Error handler: network trouble is a one-line WARNING, anything else ERROR.
     Logs the error type only, never the update (it may contain her messages)."""
     async def on_error(update: object, context) -> None:
         err = context.error
-        if is_network_error(err):
+        if is_conflict(err):
+            log.error(CONFLICT_MESSAGE)
+        elif is_network_error(err):
             log.warning("network: %s (slow connection; will keep polling)", type(err).__name__)
         else:
             log.error("handler error: %s", type(err).__name__)

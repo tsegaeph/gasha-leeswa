@@ -12,6 +12,11 @@ API (the referral contract in AGENTS.md; header
   GET  /api/requests                 cases without contact details
 
 Pages (login required; bilingual am/en): / (queue), /cases/<ref>.
+GET /healthz: "ok", no login, no data (for the host's health check).
+
+Hosting (Render): with PORT set it listens on 0.0.0.0:$PORT, else
+127.0.0.1 on DASHBOARD_URL's port (8001). DASHBOARD_SECURE_COOKIES=1 marks
+every cookie Secure (behind an HTTPS proxy).
 """
 
 from __future__ import annotations
@@ -54,9 +59,12 @@ SWEEP_EVERY = 60  # seconds
 
 Deliver = Callable[[str, str], Awaitable[bool]]
 
+# Self only. Pages may not be framed by anyone (X-Frame-Options DENY); only the
+# evidence PDF may be framed by the dashboard's own case page.
 CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
-       "font-src 'self'; object-src 'self'; frame-src 'self'; frame-ancestors 'self'; "
+       "font-src 'self'; object-src 'self'; frame-src 'self'; frame-ancestors 'none'; "
        "base-uri 'none'; form-action 'self'")
+EVIDENCE_CSP = "default-src 'none'; frame-ancestors 'self'; object-src 'self'"
 
 
 # ---------- settings ----------
@@ -67,6 +75,7 @@ class Settings:
     api_token: str | None = None  # DASHBOARD_API_TOKEN
     fernet_key: bytes | None = None  # FERNET_KEY
     demo: bool = False  # DASHBOARD_DEMO=1
+    secure_cookies: bool = False  # DASHBOARD_SECURE_COOKIES=1
     idle_timeout: float = auth.IDLE_TIMEOUT
 
 
@@ -85,7 +94,8 @@ def settings_from_env() -> Settings:
     return Settings(users=_real(os.getenv("DASHBOARD_USERS")) or "",
                     api_token=_real(os.getenv("DASHBOARD_API_TOKEN")),
                     fernet_key=key.encode() if key else None,
-                    demo=(os.getenv("DASHBOARD_DEMO") or "").strip() == "1")
+                    demo=(os.getenv("DASHBOARD_DEMO") or "").strip() == "1",
+                    secure_cookies=(os.getenv("DASHBOARD_SECURE_COOKIES") or "").strip() == "1")
 
 
 def port_from_url(url: str, default: int = 8001) -> int:
@@ -96,6 +106,24 @@ def port_from_url(url: str, default: int = 8001) -> int:
         return urlsplit(url).port or default
     except ValueError:
         return default
+
+
+def listen_address(url: str) -> tuple[str, int]:
+    """(host, port) to serve on: 0.0.0.0:$PORT when PORT is set (Render),
+    else 127.0.0.1 on DASHBOARD_URL's port."""
+    port = (os.getenv("PORT") or "").strip()
+    if port.isdigit():
+        return "0.0.0.0", int(port)
+    return "127.0.0.1", port_from_url(url)
+
+
+def uvicorn_options() -> dict:
+    """Trust X-Forwarded-Proto/For from the host's proxy. On Render (PORT set)
+    the proxy's address is not fixed, and only the proxy can reach the app."""
+    opts = {"proxy_headers": True}
+    if (os.getenv("PORT") or "").strip():
+        opts["forwarded_allow_ips"] = "*"
+    return opts
 
 
 def startup_warnings(settings: Settings) -> list[str]:
@@ -180,7 +208,7 @@ def create_app(settings: Settings | None = None, store: CaseStore | None = None,
         resp.headers.setdefault("Content-Security-Policy", CSP)
         resp.headers["X-Content-Type-Options"] = "nosniff"
         resp.headers["Referrer-Policy"] = "no-referrer"
-        resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        resp.headers.setdefault("X-Frame-Options", "DENY")
         if not request.url.path.startswith(("/static/", "/fonts/")):
             resp.headers["Cache-Control"] = "no-store"
         return resp
@@ -195,7 +223,7 @@ def create_app(settings: Settings | None = None, store: CaseStore | None = None,
         return dash.sessions.get(request.cookies.get(SESSION_COOKIE), touch=touch)
 
     def secure(request: Request) -> bool:
-        return request.url.scheme == "https"
+        return settings.secure_cookies or request.url.scheme == "https"
 
     def to_login(expired: bool = False) -> RedirectResponse:
         resp = RedirectResponse("/login" + ("?expired=1" if expired else ""), status_code=303)
@@ -231,6 +259,10 @@ def create_app(settings: Settings | None = None, store: CaseStore | None = None,
 
     def back(ref: str) -> RedirectResponse:
         return RedirectResponse(f"/cases/{ref}", status_code=303)
+
+    @app.get("/healthz")
+    async def healthz():
+        return Response("ok", media_type="text/plain")
 
     # ---------- login / logout / language ----------
 
@@ -408,7 +440,7 @@ def create_app(settings: Settings | None = None, store: CaseStore | None = None,
         disposition = "attachment" if download else "inline"
         return Response(pdf, media_type="application/pdf", headers={
             "Content-Disposition": f'{disposition}; filename="{ref}-evidence.pdf"',
-            "Content-Security-Policy": "default-src 'none'; frame-ancestors 'self'; object-src 'self'"})
+            "Content-Security-Policy": EVIDENCE_CSP, "X-Frame-Options": "SAMEORIGIN"})
 
     @app.post("/cases/{ref}/evidence/delete")
     async def delete_evidence(request: Request, ref: str):

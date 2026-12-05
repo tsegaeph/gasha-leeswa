@@ -576,14 +576,15 @@ def test_limiter_window():
 
 
 def test_more_than_five_per_minute_are_batched():
-    g, bot = guard(batch_wait=0.01), FakeBot()
+    # wait long enough that all 8 flags land in one batch even on a busy machine
+    g, bot = guard(batch_wait=0.3), FakeBot()
 
     async def go():
         outcomes = [await g.flag(bot, msg(i), result()) for i in range(1, 9)]
         assert outcomes == [zb.ALERTED] * 5 + [zb.BATCHED] * 3
         assert len(bot.deleted) == 8  # all removed first, batched or not
         assert len(bot.to(ADMIN)) == 5
-        await asyncio.sleep(0.05)  # batch flushes after the wait
+        await asyncio.sleep(0.6)  # batch flushes after the wait
     run(go())
     alerts_ = bot.to(ADMIN)
     assert len(alerts_) == 6  # 5 single alerts + 1 batch
@@ -879,7 +880,7 @@ class FakeApp:
 
     async def initialize(self): self.calls.append((self.name, "initialize"))
     async def _post_init(self, app): self.calls.append((self.name, "post_init"))
-    async def _poll(self, allowed_updates=None):
+    async def _poll(self, allowed_updates=None, error_callback=None):
         self.updater.running = True
         self.calls.append((self.name, "start_polling"))
     async def start(self):

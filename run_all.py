@@ -11,6 +11,11 @@ No connection to Telegram at startup (NetworkError): "No connection to
 Telegram, retrying in 10 s..." until it connects; the dashboard keeps
 running meanwhile. Ctrl+C stops everything.
 
+Hosting (Render): RUN_BOTS=0 runs the dashboard only (default 1). With PORT
+set the dashboard listens on 0.0.0.0:$PORT and Gasha reaches it at
+http://127.0.0.1:$PORT unless DASHBOARD_URL says otherwise. The models are
+loaded once at startup, so the first message is not slow.
+
 `python -m gasha.main`, `python -m zebegna.main` and `python -m dashboard`
 still run each part on its own.
 """
@@ -21,10 +26,12 @@ import asyncio
 import contextlib
 import functools
 import logging
+import os
 import signal
 
 from gasha import main as gasha_main
-from shared.botutil import is_network_error, require_secret, require_token
+from shared.botutil import (is_network_error, make_polling_error_callback, require_secret,
+                            require_token)
 from shared.handoff import HandoffStore, default_store
 from zebegna import main as zebegna_main
 
@@ -43,21 +50,30 @@ def build_apps(gasha_token: str, zebegna_token: str, secret: str, fernet_key: by
     ]
 
 
-def build_dashboard_server(gasha_app, host: str = "127.0.0.1", port: int | None = None):
+def run_bots() -> bool:
+    """RUN_BOTS (default 1); 0 = dashboard only."""
+    return (os.getenv("RUN_BOTS") or "1").strip() != "0"
+
+
+def build_dashboard_server(gasha_app, host: str | None = None, port: int | None = None):
     """A uvicorn server for the dashboard that delivers caseworker messages
-    through `gasha_app`. Signals are left to run_all (Ctrl+C stops all)."""
+    through `gasha_app` (None: dashboard only, messages cannot be delivered).
+    Signals are left to run_all (Ctrl+C stops all)."""
     import uvicorn
 
-    from dashboard.app import create_app, port_from_url, settings_from_env, startup_warnings
+    from dashboard.app import (create_app, listen_address, settings_from_env, startup_warnings,
+                               uvicorn_options)
     from gasha.referral import dashboard_url
 
     settings = settings_from_env()
     for w in startup_warnings(settings):
         print("⚠️ ", w)
-    deliver = functools.partial(gasha_main.deliver_caseworker_message, gasha_app)
-    config = uvicorn.Config(create_app(settings, deliver=deliver), host=host,
-                            port=port or port_from_url(dashboard_url()),
-                            log_level="warning", access_log=False, lifespan="on")
+    deliver = (functools.partial(gasha_main.deliver_caseworker_message, gasha_app)
+               if gasha_app is not None else None)
+    default_host, default_port = listen_address(dashboard_url())
+    config = uvicorn.Config(create_app(settings, deliver=deliver), host=host or default_host,
+                            port=port or default_port, log_level="warning", access_log=False,
+                            lifespan="on", **uvicorn_options())
 
     class Server(uvicorn.Server):
         @contextlib.contextmanager
@@ -96,7 +112,8 @@ async def start_app(app, allowed, stop: asyncio.Event, retry_delay: float | None
             if app.post_init:
                 await app.post_init(app)
                 hooked = True
-            await app.updater.start_polling(allowed_updates=allowed)
+            await app.updater.start_polling(allowed_updates=allowed,
+                                            error_callback=make_polling_error_callback(log))
             await app.start()
             return True
         except Exception as e:  # noqa: BLE001 - re-raised unless it is a network error
@@ -155,12 +172,31 @@ async def _main(apps, dashboard=None) -> None:
     await run(apps, stop, dashboard)
 
 
+def warm_up() -> None:
+    """Load the models once, before the first message."""
+    from engine.classify import classify
+
+    classify("hello")
+
+
 def main() -> None:
     logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+    from dotenv import load_dotenv
+
+    from shared.botutil import ENV_PATH
+
+    load_dotenv(ENV_PATH)
+    if not run_bots():
+        dashboard = build_dashboard_server(None)
+        print("RUN_BOTS=0: caseworker dashboard only on "
+              f"http://{dashboard.config.host}:{dashboard.config.port}. Press Ctrl+C to stop.", flush=True)
+        asyncio.run(_main([], dashboard))
+        return
     gasha_token = require_token("GASHA_TOKEN", "Gasha")
     zebegna_token = require_token("ZEBEGNA_TOKEN", "Zebegna")
     secret = require_secret()
     apps = build_apps(gasha_token, zebegna_token, secret, zebegna_main.fernet_key_from_env())
+    warm_up()
     dashboard = build_dashboard_server(apps[0][0])
     print("Gasha + Zebegna running in one process (long polling); caseworker dashboard on "
           f"http://{dashboard.config.host}:{dashboard.config.port}. Press Ctrl+C to stop.", flush=True)

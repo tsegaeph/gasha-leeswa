@@ -57,11 +57,17 @@ class ReferralError(Exception):
 
 
 def dashboard_url() -> str:
-    """DASHBOARD_URL from the environment / .env, else localhost:8001."""
+    """DASHBOARD_URL from the environment / .env; else, when PORT is set (Render:
+    the dashboard runs in the same process), http://127.0.0.1:$PORT; else
+    localhost:8001."""
     from dotenv import load_dotenv
 
     load_dotenv(ENV_PATH)
-    return (os.getenv("DASHBOARD_URL") or DEFAULT_DASHBOARD_URL).strip().rstrip("/")
+    url = (os.getenv("DASHBOARD_URL") or "").strip()
+    port = (os.getenv("PORT") or "").strip()
+    if not url and port.isdigit():
+        url = f"http://127.0.0.1:{port}"
+    return (url or DEFAULT_DASHBOARD_URL).rstrip("/")
 
 
 def api_token() -> str | None:

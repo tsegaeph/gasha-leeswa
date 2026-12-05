@@ -16,7 +16,7 @@ class FakeUpdater:
     def __init__(self):
         self.running = False
 
-    async def start_polling(self, allowed_updates=None):
+    async def start_polling(self, allowed_updates=None, error_callback=None):
         self.running = True
 
     async def stop(self):
@@ -107,7 +107,7 @@ def test_post_init_undone_when_polling_fails():
     app = FakeApp()
     calls = []
 
-    async def flaky_polling(allowed_updates=None):
+    async def flaky_polling(allowed_updates=None, error_callback=None):
         calls.append(1)
         if len(calls) == 1:
             raise NetworkError("down")
