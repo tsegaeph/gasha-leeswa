@@ -100,6 +100,10 @@ contact details and evidence are encrypted with `FERNET_KEY`.
 .venv/bin/python -m pytest -q
 ```
 
+## Team
+
+The merged team Gasha + Le'Eswa: see [TEAM.md](TEAM.md).
+
 ## Data and credits
 
 - **Amharic Hate Speech dataset** — `uhhlt/amharichatespeechranlp` on
