@@ -164,3 +164,9 @@ Gasha") calls it in-process when run by `run_all`.
 ## Environment
 
 `.env` (never committed): `GASHA_TOKEN`, `ZEBEGNA_TOKEN`, `SECRET_WORD` (one or more words, comma-separated), `DASHBOARD_URL=http://localhost:8001`, `FERNET_KEY`, `DASHBOARD_USERS` (`name:password,name2:password`), `DASHBOARD_API_TOKEN`, `DASHBOARD_DEMO` (`1` = three fictional demo cases).
+
+## Git rules
+- Never add Co-Authored-By, "Generated with", Claude-Session or any AI
+  attribution to commits or PRs. Never change the git author.
+- Never use `git add -A` or `git add .`; add files by name.
+- Never commit .env, *.swp, models/transformer/, models/gbv_transformer/.
