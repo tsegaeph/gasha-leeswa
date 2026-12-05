@@ -7,7 +7,8 @@ for the sender, then help:
   kept:                             [🗑 Remove]
   removed:                          [↩️ Restore]
   restored:                         (none)
-  then [⛔ Ban] ([🔓 Unban] once the sender is banned)
+  then [⛔ Ban] [⚠️ Warn] [🔇 Mute 24 h] (only [🔓 Unban] once the sender is
+  banned; no ⚠️ Warn once warned for this message or after a restore)
   then [💜 Help the targeted woman] [🚩 Report guidance]
 ⛔ Ban asks first, in a new message: [📢 Ban and announce] [🔕 Ban silently]
 [✖️ Cancel].
@@ -37,10 +38,11 @@ PREFIX = "zb"
 REMOVE, KEEP, SUPPORT, RESTORE, KEEP_REMOVED = "rm", "keep", "sup", "rs", "kr"
 BAN, UNBAN = "ban", "unban"
 REPORT = "rep"  # 🚩 Report guidance (bots cannot report accounts: steps for the admin)
+WARN, MUTE = "warn", "mute"  # ⚠️ Warn (strike in the group), 🔇 Mute 24 h
 BAN_ANNOUNCE, BAN_SILENT, BAN_CANCEL = "bana", "bans", "banc"  # the ⛔ Ban confirmation
 CONFIRM = (BAN_ANNOUNCE, BAN_SILENT, BAN_CANCEL)  # pressed on the confirmation message
 LEVEL, TOGGLE = "lvl", "tog"  # /settings buttons
-ACTIONS = (REMOVE, KEEP, SUPPORT, RESTORE, KEEP_REMOVED, BAN, UNBAN, REPORT, *CONFIRM)
+ACTIONS = (REMOVE, KEEP, SUPPORT, RESTORE, KEEP_REMOVED, BAN, UNBAN, REPORT, WARN, MUTE, *CONFIRM)
 STATUS_ACTIONS = {  # decisions offered for each review status
     PENDING: (REMOVE, KEEP),
     AUTO_REMOVED: (RESTORE, KEEP_REMOVED),
@@ -50,11 +52,13 @@ STATUS_ACTIONS = {  # decisions offered for each review status
 }
 UNDECIDED = (PENDING, AUTO_REMOVED)  # no admin decision yet: the text may be shown
 _BUTTON = {REMOVE: "remove", KEEP: "keep", SUPPORT: "support", RESTORE: "restore",
-           KEEP_REMOVED: "keep_removed", BAN: "ban", UNBAN: "unban", REPORT: "report"}
+           KEEP_REMOVED: "keep_removed", BAN: "ban", UNBAN: "unban", REPORT: "report",
+           WARN: "warn", MUTE: "mute"}
 # Admin actions recorded in the alert: content keys zebegna.event.<key>.
 EVENTS = ("removed", "kept", "kept_removed", "restored", "gone", "support",
-          "banned_announced", "banned_silent", "unbanned", "report_guide")
-TOGGLES = ("auto", "note")  # auto-remove serious cases; neutral line after a removal
+          "banned_announced", "banned_silent", "unbanned", "report_guide",
+          "warned", "muted", "auto_muted")
+TOGGLES = ("auto", "note", "mute")  # auto-remove; neutral line after a removal; auto-mute at 3 strikes
 BATCH_MAX = 14  # items per batch message (up to 7 buttons each, Telegram allows 100)
 TEXT_MAX_CHARS = 3000  # message text shown at most in one alert (Telegram allows 4096)
 BATCH_TEXT_CHARS = 2400  # shared by all the items of one batch message
@@ -113,8 +117,10 @@ def quote(body: str, spans, lang: str, limit: int = TEXT_MAX_CHARS) -> str:
 
 
 def event_lines(events, lang: str) -> list[str]:
-    """events: (key, admin name, "HH:MM") -> "🗑 Removed by @admin · 14:52" (HTML-escaped)."""
-    return [h(f"event.{key}", lang, name=name or "?", time=when) for key, name, when in events]
+    """events: (key, admin name, "HH:MM"[, extra placeholders]) ->
+    "🗑 Removed by @admin · 14:52" (HTML-escaped)."""
+    return [h(f"event.{key}", lang, name=name or "?", time=when, **(extra[0] if extra else {}))
+            for key, name, when, *extra in events]
 
 
 def summary_line(result: dict, lang: str) -> str:
@@ -181,14 +187,19 @@ def parse_callback(data: str | None) -> tuple[str, str] | None:
     return parts[1], parts[2]
 
 
-def action_rows(status: str, banned: bool = False) -> list[tuple[str, ...]]:
+def action_rows(status: str, banned: bool = False, warned: bool = False) -> list[tuple[str, ...]]:
     """The alert's buttons, row by row: decisions, the sender, help."""
-    rows = [STATUS_ACTIONS.get(status, ()), (UNBAN if banned else BAN,), (SUPPORT, REPORT)]
+    if banned:
+        sender = (UNBAN,)
+    else:
+        can_warn = not warned and status != RESTORED  # "a message from you was removed" must be true
+        sender = (BAN, WARN, MUTE) if can_warn else (BAN, MUTE)
+    rows = [STATUS_ACTIONS.get(status, ()), sender, (SUPPORT, REPORT)]
     return [row for row in rows if row]
 
 
-def _actions(status: str, banned: bool = False) -> tuple[str, ...]:
-    return tuple(a for row in action_rows(status, banned) for a in row)
+def _actions(status: str, banned: bool = False, warned: bool = False) -> tuple[str, ...]:
+    return tuple(a for row in action_rows(status, banned, warned) for a in row)
 
 
 def _button(action: str, eid: str, lang: str) -> InlineKeyboardButton:
@@ -196,10 +207,10 @@ def _button(action: str, eid: str, lang: str) -> InlineKeyboardButton:
                                 callback_data=callback(action, eid))
 
 
-def alert_keyboard(eid: str, lang: str, status: str = PENDING,
-                   banned: bool = False) -> InlineKeyboardMarkup:
+def alert_keyboard(eid: str, lang: str, status: str = PENDING, banned: bool = False,
+                   warned: bool = False) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([[_button(a, eid, lang) for a in row]
-                                 for row in action_rows(status, banned)])
+                                 for row in action_rows(status, banned, warned)])
 
 
 def ban_confirm_keyboard(eid: str, lang: str) -> InlineKeyboardMarkup:
@@ -218,6 +229,7 @@ class BatchItem(NamedTuple):
     spans: tuple = ()
     events: tuple = ()  # (key, admin name, "HH:MM"): who did what and when
     banned: bool = False  # the sender is banned from the group (shows 🔓 Unban)
+    warned: bool = False  # ⚠️ Warn already used for this message
 
 
 def batch_text(items: list[BatchItem], group: str | None, lang: str) -> str:
@@ -245,7 +257,7 @@ def batch_text(items: list[BatchItem], group: str | None, lang: str) -> str:
 
 
 def batch_keyboard(items, lang: str) -> InlineKeyboardMarkup:
-    """items: (evidence id, status[, banned]). One row per item, e.g.
+    """items: (evidence id, status[, banned[, warned]]). One row per item, e.g.
     [🗑 1] [✅ 1] [⛔ 1] [💜 1] [🚩 1], or [↩️ 1] [✅ 1] ... for a message
     removed automatically."""
     def icon(a: str) -> str:
@@ -253,8 +265,8 @@ def batch_keyboard(items, lang: str) -> InlineKeyboardMarkup:
 
     return InlineKeyboardMarkup([
         [InlineKeyboardButton(f"{icon(a)} {i}", callback_data=callback(a, eid))
-         for a in _actions(status, banned)]
-        for i, (eid, status, banned) in enumerate(((*x, False)[:3] for x in items), 1)
+         for a in _actions(status, banned, warned)]
+        for i, (eid, status, banned, warned) in enumerate(((*x, False, False)[:4] for x in items), 1)
     ])
 
 
@@ -262,18 +274,20 @@ def on_off(value: bool, lang: str) -> str:
     return t("on" if value else "off", lang)
 
 
-def settings_text(level: str, auto: bool, note: bool, lang: str) -> str:
+def settings_text(level: str, auto: bool, note: bool, lang: str, mute: bool = False) -> str:
     return t("settings_prompt", lang, level=t(f"levels.{level}", lang),
-             auto=on_off(auto, lang), note=on_off(note, lang))
+             auto=on_off(auto, lang), note=on_off(note, lang), mute=on_off(mute, lang))
 
 
 def settings_keyboard(levels: tuple[str, ...], level: str, auto: bool, note: bool,
-                      lang: str) -> InlineKeyboardMarkup:
-    """One row per alert level (the current one marked), then the two toggles."""
+                      lang: str, mute: bool = False) -> InlineKeyboardMarkup:
+    """One row per alert level (the current one marked), then the three toggles."""
     rows = [[InlineKeyboardButton(("• " if lv == level else "") + t(f"levels.{lv}", lang),
                                   callback_data=callback(LEVEL, lv))] for lv in levels]
     rows.append([InlineKeyboardButton(t("toggle.auto", lang, state=on_off(auto, lang)),
                                       callback_data=callback(TOGGLE, "auto"))])
     rows.append([InlineKeyboardButton(t("toggle.note", lang, state=on_off(note, lang)),
                                       callback_data=callback(TOGGLE, "note"))])
+    rows.append([InlineKeyboardButton(t("toggle.mute", lang, state=on_off(mute, lang)),
+                                      callback_data=callback(TOGGLE, "mute"))])
     return InlineKeyboardMarkup(rows)

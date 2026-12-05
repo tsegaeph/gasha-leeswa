@@ -462,7 +462,7 @@ def test_restore_and_keep_removed_hide_text():
         for _, _, body, kw in bot.edits:
             assert "kill" not in body and ev(event) in body
         actions = [b.callback_data.split(":")[1] for row in kw["reply_markup"].inline_keyboard for b in row]
-        assert actions == (["ban", "sup", "rep"] if event == "restored" else ["rs", "ban", "sup", "rep"])
+        assert actions == (["ban", "mute", "sup", "rep"] if event == "restored" else ["rs", "ban", "warn", "mute", "sup", "rep"])
 
 
 def test_support_is_recorded_but_keeps_text():
@@ -534,8 +534,9 @@ def test_text_not_hidden_by_time_only_by_decision():
 
 def test_no_24h_wording_left():
     for lang in LANGS:
-        for key in ("zebegna.help", "zebegna.alert.privacy"):
-            assert "24" not in text(key, lang)
+        assert "24" not in text("zebegna.alert.privacy", lang)
+        assert "24 hours" not in text("zebegna.help", lang) or "Mute" in text("zebegna.help", lang)
+        assert "after 24" not in text("zebegna.help", lang)
 
 
 def test_rename_help_the_targeted_woman():
@@ -578,8 +579,8 @@ def test_batch_shows_texts_and_hides_only_the_decided_one():
     assert "you stupid girl" not in edited and "or else" in edited  # only item 1 hidden
     assert edited.count("<blockquote>") == 1
     rows = batch_edits[-1][3]["reply_markup"].inline_keyboard
-    assert [b.callback_data.split(":")[1] for b in rows[0]] == ["rs", "ban", "sup", "rep"]
-    assert [b.callback_data.split(":")[1] for b in rows[1]] == ["rm", "keep", "ban", "sup", "rep"]
+    assert [b.callback_data.split(":")[1] for b in rows[0]] == ["rs", "ban", "warn", "mute", "sup", "rep"]
+    assert [b.callback_data.split(":")[1] for b in rows[1]] == ["rm", "keep", "ban", "warn", "mute", "sup", "rep"]
 
 
 def test_edit_failure_is_tolerated():

@@ -15,6 +15,9 @@ LEVELS = ("all", "medium", "high")  # all | medium and high | high only
 DEFAULT_LEVEL = "all"
 DEFAULT_AUTO_REMOVE = True  # remove clear, serious cases at once (admins can restore)
 DEFAULT_REMOVED_NOTE = False  # neutral "a message was removed" line in the group
+DEFAULT_AUTO_MUTE = False  # mute for 24 h automatically at MAX_STRIKES (⚠️ Warn)
+MAX_STRIKES = 3  # "Strike N of 3"; strikes are kept in memory per group + user
+MUTE_SECONDS = 24 * 3600
 _MIN_SEVERITY = {"all": ("low", "medium", "high"), "medium": ("medium", "high"), "high": ("high",)}
 
 RATE_WINDOW = 60.0  # seconds

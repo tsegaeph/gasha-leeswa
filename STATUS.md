@@ -387,6 +387,38 @@
     not fatal.
   - Tests: `test_contact_consent.py`, `test_dashboard.py`,
     `test_run_all.py`; 800 tests total.
+- **Task C** — Zebegna admin actions:
+  - Rename "💜 Send support" → "💜 Help the targeted woman" everywhere.
+  - Alert lifecycle: the message text stays until an admin decides (no
+    24 h hiding any more; a restart forgets everything). Every action is
+    recorded in every admin's copy with who and when, Ethiopia time
+    ("⛔ Banned and announced by @admin · 14:52"); decisions also take the
+    text out, other actions (help link, report steps, mute, unban) keep it.
+  - Buttons: decisions row (Remove/Keep or Restore/Keep removed), sender
+    row [⛔ Ban] [⚠️ Warn] [🔇 Mute 24 h] (only [🔓 Unban] once banned),
+    help row [💜 Help the targeted woman] [🚩 Report guidance]. Batches
+    get the same actions as icons (max 14 items, ≤ 100 buttons).
+  - ⛔ Ban → "Remove @user from <group> and block them from rejoining?"
+    [📢 Ban and announce] [🔕 Ban silently] [✖️ Cancel]; the confirmation
+    message turns into the outcome. Deletes the message if still in the
+    group. Needs the "Ban users" right (one line on how to give it, checked
+    again on confirm); owner/admins refused kindly; anonymous senders
+    refused. Announcement (am + en) is neutral: sender's @username or first
+    name only, no quote, nothing about who was targeted. 🔓 Unban
+    (`only_if_banned`) for mistakes; other alerts about the same sender are
+    updated too.
+  - 🚩 Report guidance (bots cannot report accounts): manual app steps
+    ("menus can differ"), copy-ready summary (type, severity, time EAT,
+    group, sender @username/first name and user ID; never her, never the
+    text), "report it before removing it" while the message is still in
+    the group, help line (991, EWLA 7711) for high threat/blackmail.
+  - ⚠️ Warn: removes the message if still there (needs Delete Messages),
+    then a neutral group line mentioning the sender (tg://user link when no
+    @username): "Strike N of 3". One strike per message; strikes in memory
+    per group + user. 🔇 Mute 24 h: `restrict_chat_member` with no
+    permissions, nothing posted. /settings "Auto-mute after 3 strikes"
+    (OFF by default).
+  - Tests: `test_zebegna_actions.py` (+ updated alert tests); 864 total.
 
 Re-run: `python -m training.load_public && python -m training.train &&
 python -m training.train_gbv && python -m training.evaluate` (or only
@@ -456,9 +488,17 @@ Roadmap: Afaan Oromoo and Tigrinya.
   at that moment may glimpse it; the bot needs Delete Messages to delete it.
   Non-text messages without a caption are not checked. Amharic Zebegna text
   needs native-speaker review (M4b texts too).
-- Zebegna alerts now contain the message text until a decision or 24 h
-  (hidden within 5 minutes of the 24 h mark); Telegram may keep earlier
-  versions on admins' devices if they copied or forwarded them. Restore posts the text only (not the
+- Zebegna alerts contain the message text until an admin decides (no time
+  limit; after a restart old alerts are no longer edited, so their text
+  stays until the admin deletes the alert); Telegram may keep earlier
+  versions on admins' devices if they copied or forwarded them.
+- Zebegna actions (Task C): bans, strikes and mutes made through Zebegna
+  are remembered in memory only (a restart forgets strikes and the 🔓
+  Unban state; Telegram keeps the ban itself). A mute is not undoable from
+  the alert (an admin can lift it in the group's member settings). Report
+  steps are generic: Telegram's menus differ between apps and versions.
+  Amharic ban/warn/mute/report texts and the announcement need
+  native-speaker review. Restore posts the text only (not the
   photo/file) and as the bot, not the sender. Settings are wiped on restart
   (auto-remove back to ON).
 - Referral `need` / `urgency` / `safe_contact.method` values and the

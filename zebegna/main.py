@@ -26,6 +26,10 @@ and sends a private alert to each group admin who has pressed Start.
   the admin gets, privately, the steps to report the sender in the Telegram
   app and a copy-ready summary (type, severity, time, group, sender
   @username and user ID; never the message text, never the woman).
+- ⚠️ Warn removes the message (if still there) and posts a neutral line in
+  the group that mentions the sender, without quoting: "Strike N of 3"
+  (strikes in memory per group + user). 🔇 Mute 24 h restricts the sender
+  (Ban users right). /settings "Auto-mute after 3 strikes" (OFF by default).
 - Alerts show the message text (trigger words in bold) with the type,
   severity, confidence and explanation, with no time limit. As soon as one
   admin decides (Remove / Keep / Restore / Keep removed), every admin's copy
@@ -42,6 +46,7 @@ Message text is never logged or written to disk.
 from __future__ import annotations
 
 import asyncio
+import html
 import functools
 import logging
 import os
@@ -51,7 +56,7 @@ from datetime import datetime, timedelta, timezone
 
 from telegram import (BotCommand, BotCommandScopeAllChatAdministrators,
                       BotCommandScopeAllGroupChats, BotCommandScopeAllPrivateChats,
-                      ChatMember, Update)
+                      ChatMember, ChatPermissions, Update)
 from telegram.constants import ChatType
 from telegram.error import BadRequest, Forbidden, TelegramError
 from telegram.ext import (Application, CallbackQueryHandler, CommandHandler,
@@ -65,7 +70,8 @@ from zebegna import alerts
 from zebegna.alerts import admin_lang, group_text, t
 from zebegna.evidence import (AUTO_REMOVED, KEPT, PENDING, REMOVED, RESTORED, EvidenceStore,
                               load_key)
-from zebegna.moderation import (DEFAULT_AUTO_REMOVE, DEFAULT_LEVEL, DEFAULT_REMOVED_NOTE, LEVELS,
+from zebegna.moderation import (DEFAULT_AUTO_MUTE, DEFAULT_AUTO_REMOVE, DEFAULT_LEVEL,
+                                DEFAULT_REMOVED_NOTE, LEVELS, MAX_STRIKES, MUTE_SECONDS,
                                 RATE_WINDOW, AlertLimiter, Cooldown, message_link,
                                 remove_problem, should_alert, should_auto_remove)
 
@@ -168,6 +174,10 @@ class Guard:
         self.batch_tasks: dict[int, asyncio.Task] = {}
         self.tasks: set[asyncio.Task] = set()  # delayed deletions of our own group lines
         self.banned: set[tuple[int, int]] = set()  # (chat id, user id) banned through Zebegna
+        self.auto_mutes: dict[int, bool] = {}  # chat id -> auto-mute at MAX_STRIKES
+        self.strikes: dict[tuple[int, int], int] = {}  # (chat id, user id) -> ⚠️ Warn count
+        self.warned: set[str] = set()  # evidence ids already warned for (one strike each)
+        self.muted: dict[tuple[int, int], float] = {}  # (chat id, user id) -> muted until
 
     def level(self, chat_id: int) -> str:
         return self.levels.get(chat_id, DEFAULT_LEVEL)
@@ -178,12 +188,17 @@ class Guard:
     def removed_note(self, chat_id: int) -> bool:
         return self.removed_notes.get(chat_id, DEFAULT_REMOVED_NOTE)
 
+    def auto_mute(self, chat_id: int) -> bool:
+        return self.auto_mutes.get(chat_id, DEFAULT_AUTO_MUTE)
+
     def toggle(self, chat_id: int, name: str) -> bool:
-        """Flip a /settings toggle ("auto" or "note"); return the new value."""
+        """Flip a /settings toggle ("auto", "note" or "mute"); return the new value."""
         if name == "auto":
             self.auto_removes[chat_id] = value = not self.auto_remove(chat_id)
         elif name == "note":
             self.removed_notes[chat_id] = value = not self.removed_note(chat_id)
+        elif name == "mute":
+            self.auto_mutes[chat_id] = value = not self.auto_mute(chat_id)
         else:
             raise ValueError(name)
         return value
@@ -191,8 +206,9 @@ class Guard:
     def settings_view(self, chat_id: int, lang: str):
         """(text, keyboard) of the /settings message for this group."""
         level, auto, note = self.level(chat_id), self.auto_remove(chat_id), self.removed_note(chat_id)
-        return (alerts.settings_text(level, auto, note, lang),
-                alerts.settings_keyboard(LEVELS, level, auto, note, lang))
+        mute = self.auto_mute(chat_id)
+        return (alerts.settings_text(level, auto, note, lang, mute),
+                alerts.settings_keyboard(LEVELS, level, auto, note, lang, mute))
 
     # ---------- group messages ----------
 
@@ -358,12 +374,13 @@ class Guard:
             return None
         events = tuple(info.events)
         banned = (meta.chat_id, sender_of(record)[0]) in self.banned
+        warned = eid in self.warned
         if meta.status in alerts.UNDECIDED and not info.decided:
             return alerts.BatchItem(record["result"], info.link, meta.status, record["text"],
                                     tuple(tuple(x) for x in record.get("highlights") or ()),
-                                    events=events, banned=banned)
+                                    events=events, banned=banned, warned=warned)
         return alerts.BatchItem(record["result"], info.link, meta.status, events=events,
-                                banned=banned)
+                                banned=banned, warned=warned)
 
     def render(self, copy: AlertCopy):
         """(HTML text, keyboard) of an alert message, or None if its evidence
@@ -374,7 +391,8 @@ class Guard:
         title = (self.evidence.get(copy.eids[0]) or {}).get("group", {}).get("title")
         if copy.batch:
             return (alerts.batch_text(items, title, copy.lang),
-                    alerts.batch_keyboard([(e, it.status, it.banned) for e, it in zip(copy.eids, items)],
+                    alerts.batch_keyboard([(e, it.status, it.banned, it.warned)
+                                           for e, it in zip(copy.eids, items)],
                                           copy.lang))
         (eid,), (it,) = copy.eids, items
         info = self.alert_info[eid]
@@ -385,7 +403,7 @@ class Guard:
                                      spans=it.spans, reported=info.reported,
                                      removed=it.status == AUTO_REMOVED, auto_problem=info.problem,
                                      events=it.events)
-        return body, alerts.alert_keyboard(eid, copy.lang, it.status, it.banned)
+        return body, alerts.alert_keyboard(eid, copy.lang, it.status, it.banned, it.warned)
 
     async def _send_copy(self, bot, copy: AlertCopy) -> None:
         """Send an alert to one admin and remember the message, so it can be
@@ -423,16 +441,19 @@ class Guard:
         """The time now in Ethiopia, "14:52"."""
         return datetime.fromtimestamp(self.clock(), EAT).strftime("%H:%M")
 
-    def record(self, eid: str, key: str, user, decided: bool = False) -> None:
+    def record(self, eid: str, key: str, user, decided: bool = False, **extra) -> None:
         """Note who did what and when in the alert (every admin's copy is
-        edited by on_action). A decision also takes the text out."""
+        edited by on_action). A decision also takes the text out. `extra`
+        fills other placeholders ("strike {n} of {max}")."""
         info = self.alert_info.get(eid)
         if info is not None:
-            info.events.append((key, display_name(user), self.now_hm()))
+            name = display_name(user) if user is not None else "Zebegna"
+            info.events.append((key, name, self.now_hm(), extra) if extra
+                               else (key, name, self.now_hm()))
             info.decided = info.decided or decided
 
-    def _decided(self, eid: str, key: str, user) -> None:
-        self.record(eid, key, user, decided=True)
+    def _decided(self, eid: str, key: str, user, **extra) -> None:
+        self.record(eid, key, user, decided=True, **extra)
 
     # ---------- buttons ----------
 
@@ -535,6 +556,10 @@ class Guard:
             return t("ban.cancelled", lang)
         if action == alerts.UNBAN:
             return await self._unban(bot, eid, meta, user, lang)
+        if action == alerts.WARN:
+            return await self._warn(bot, eid, meta, user, lang)
+        if action == alerts.MUTE:
+            return await self._mute(bot, eid, meta, user, lang)
         return t("button.expired", lang)
 
     # ---------- 🚩 Report guidance ----------
@@ -562,8 +587,9 @@ class Guard:
     # ---------- ⛔ Ban ----------
 
     async def _ban_problem(self, bot, chat_id: int, sender_id: int | None) -> str | None:
-        """Why the sender cannot be banned now (a content key under
-        zebegna.ban), or None. Checks the bot's "Ban users" right first."""
+        """Why the sender cannot be banned or muted now (a content key under
+        zebegna.ban / zebegna.mute), or None. Checks the bot's "Ban users"
+        right (can_restrict_members) first."""
         if sender_id is None:
             return "unknown_sender"
         me = await with_retry(bot.get_chat_member, chat_id, bot.id, log=log)
@@ -650,6 +676,120 @@ class Guard:
         if deleted:
             reply += "\n" + t("ban.message_deleted", lang)
         return reply
+
+    # ---------- ⚠️ Warn, 🔇 Mute ----------
+
+    def _until_hm(self, until: float) -> str:
+        return datetime.fromtimestamp(until, EAT).strftime("%H:%M")
+
+    async def _warn(self, bot, eid: str, meta, user, lang: str) -> str:
+        """Remove the message (if still there), add a strike and post a
+        neutral line that mentions the sender (no quote). At MAX_STRIKES,
+        mute for 24 h if auto-mute is ON."""
+        record = self.evidence.get(eid)
+        sender_id, who = sender_of(record)
+        if sender_id is None:
+            return t("warn.unknown_sender", lang)
+        if eid in self.warned:
+            return t("warn.already", lang, user=who)
+        if meta.status == RESTORED:
+            return t("warn.restored", lang)
+        if meta.status in (PENDING, KEPT):  # "was removed" must be true: remove it first
+            problem = await self._delete_problem(bot, meta.chat_id, record.get("time"))
+            if problem:
+                return t(f"button.{problem}", lang)
+            try:
+                await with_retry(bot.delete_message, meta.chat_id, meta.message_id, log=log)
+            except BadRequest as e:
+                if "not found" not in str(e).lower():
+                    log.warning("delete before warning failed: %s", type(e).__name__)
+                    return t("button.failed", lang)
+        self.evidence.set_status(eid, REMOVED, user.id)
+
+        key = (meta.chat_id, sender_id)
+        n = self.strikes[key] = self.strikes.get(key, 0) + 1
+        self.warned.add(eid)
+        self._decided(eid, "warned", user, n=n, max=MAX_STRIKES)
+        try:
+            await with_retry(bot.send_message, meta.chat_id, self._warning(record, n),
+                             parse_mode="HTML", log=log)
+            reply = t("warn.done", lang, user=who, n=n, max=MAX_STRIKES)
+        except TelegramError as e:
+            log.warning("warning not posted: %s", type(e).__name__)
+            reply = t("warn.post_failed", lang, user=who, n=n, max=MAX_STRIKES)
+
+        if n >= MAX_STRIKES and self.auto_mute(meta.chat_id) and not self._is_muted(key):
+            problem = await self._do_mute(bot, eid, meta.chat_id, sender_id, who, None)
+            if problem is None:
+                reply += "\n" + t("warn.auto_muted", lang, user=who, max=MAX_STRIKES)
+            else:
+                reply += ("\n" + t("warn.auto_mute_failed", lang, user=who, max=MAX_STRIKES)
+                          + " " + t(f"mute.{problem}", lang, user=who))
+        return reply
+
+    def _warning(self, record: dict, n: int) -> str:
+        """The ⚠️ Warn line for the group (HTML, Amharic then English): it
+        mentions the sender (a link to the user when there is no @username)
+        and never quotes or describes the message."""
+        sender = (record or {}).get("sender") or {}
+        sender_id, who = sender_of(record)
+        name = html.escape(who, quote=False)
+        mention = name if sender.get("username") else f'<a href="tg://user?id={int(sender_id)}">{name}</a>'
+        key = "warn.group" if n <= MAX_STRIKES else "warn.group_over"
+        return "\n\n".join(html.escape(t(key, lg, user="\x00", n=n, max=MAX_STRIKES), quote=False)
+                           .replace("\x00", mention)
+                           for lg in ("am", "en"))
+
+    def _is_muted(self, key: tuple[int, int]) -> bool:
+        return self.muted.get(key, 0) > self.clock()
+
+    async def _mute(self, bot, eid: str, meta, user, lang: str) -> str:
+        sender_id, who = sender_of(self.evidence.get(eid))
+        if sender_id is None:
+            return t("mute.unknown_sender", lang)
+        key = (meta.chat_id, sender_id)
+        if key in self.banned:
+            return t("ban.already", lang, user=who)
+        if self._is_muted(key):
+            return t("mute.already", lang, user=who, until=self._until_hm(self.muted[key]))
+        problem = await self._do_mute(bot, eid, meta.chat_id, sender_id, who, user)
+        if problem == "already":
+            return t("ban.already", lang, user=who)
+        if problem:
+            return t(f"mute.{problem}", lang, user=who)
+        return t("mute.done", lang, user=who, until=self._until_hm(self.muted[key]))
+
+    async def _do_mute(self, bot, eid: str, chat_id: int, sender_id: int, who: str, user) -> str | None:
+        """Restrict the sender for MUTE_SECONDS. None when done, else a
+        content key under zebegna.mute (or "already": banned). `user` None =
+        automatic (3 strikes)."""
+        problem = await self._ban_problem(bot, chat_id, sender_id)
+        if problem:
+            return problem
+        until = self.clock() + MUTE_SECONDS
+        try:
+            await with_retry(bot.restrict_chat_member, chat_id, sender_id,
+                             ChatPermissions.no_permissions(),
+                             until_date=datetime.fromtimestamp(until, timezone.utc), log=log)
+        except (BadRequest, Forbidden) as e:
+            reason = str(e).lower()
+            log.warning("mute failed: %s", type(e).__name__)
+            if "owner" in reason:
+                return "is_owner"
+            if "admin" in reason:
+                return "is_admin"
+            if "rights" in reason or isinstance(e, Forbidden):
+                return "no_right"
+            return "failed"
+        except TelegramError as e:
+            log.warning("mute failed: %s", type(e).__name__)
+            return "failed"
+        self.muted[(chat_id, sender_id)] = until
+        if user is None:
+            self.record(eid, "auto_muted", None, max=MAX_STRIKES)
+        else:
+            self.record(eid, "muted", user)  # not a decision: the text stays
+        return None
 
     async def _unban(self, bot, eid: str, meta, user, lang: str) -> str:
         """Undo a ban made by mistake (the message stays removed)."""
