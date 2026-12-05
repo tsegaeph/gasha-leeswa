@@ -11,17 +11,18 @@ and sends a private alert to each group admin who has pressed Start.
   moderation.should_auto_remove) are deleted from the group at once when
   auto-remove is ON (default, /settings). Nothing is posted in the group
   (an optional neutral line, OFF by default). Alert buttons:
-  [↩️ Restore] [✅ Keep removed] [💜 Send support]. Restore re-posts the saved
+  [↩️ Restore] [✅ Keep removed] [💜 Help the targeted woman]. Restore re-posts the saved
   text as the bot (Telegram bots cannot un-delete). Without the Delete
   Messages right, or for messages over 48 h old, it falls back to alert-only
   and says so in the alert.
-- Unsure cases stay in the group: [🗑 Remove] [✅ Keep] [💜 Send support].
+- Unsure cases stay in the group: [🗑 Remove] [✅ Keep] [💜 Help the targeted woman].
 - Alerts show the message text (trigger words in bold) with the type,
-  severity, confidence and explanation. As soon as one admin presses Remove /
-  Keep / Restore / Keep removed, every admin's copy of the alert is edited:
-  the text disappears and only the decision remains ("🗑 Removed by @admin —
-  threat, high"). Without a decision the text disappears after 24 hours
-  (checked at every sweep). The evidence stays encrypted in memory (7 days).
+  severity, confidence and explanation, with no time limit. As soon as one
+  admin decides (Remove / Keep / Restore / Keep removed), every admin's copy
+  of the alert is edited: the text disappears. Every action (decisions and
+  the others) is recorded in every copy: "🗑 Removed by @admin · 14:52"
+  (Ethiopia time). The evidence stays encrypted in memory (7 days); a
+  restart forgets everything.
 - /report is private: the command is deleted at once and the reporter gets a
   private confirmation (or a neutral group line that deletes itself).
 
@@ -35,8 +36,8 @@ import functools
 import logging
 import os
 import time
-from dataclasses import dataclass
-from datetime import datetime
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 
 from telegram import (BotCommand, BotCommandScopeAllChatAdministrators,
                       BotCommandScopeAllGroupChats, BotCommandScopeAllPrivateChats,
@@ -61,7 +62,8 @@ from zebegna.moderation import (DEFAULT_AUTO_REMOVE, DEFAULT_LEVEL, DEFAULT_REMO
 log = logging.getLogger("zebegna")
 
 GUARD = "guard"
-SWEEP_EVERY = 300  # seconds between sweeps: evidence / handoff expiry, 24 h alert-text hiding
+SWEEP_EVERY = 300  # seconds between sweeps: evidence / handoff expiry
+EAT = timezone(timedelta(hours=3), "EAT")  # times in alerts: Ethiopia, UTC+3
 ADMIN_STATUSES = (ChatMember.ADMINISTRATOR, ChatMember.OWNER)
 ALLOWED_UPDATES = [Update.MESSAGE, Update.EDITED_MESSAGE, Update.CALLBACK_QUERY]
 
@@ -99,9 +101,8 @@ class AlertInfo:
     created: float
     reported: bool = False
     problem: str | None = None  # serious case Zebegna could not delete
-    hidden: bool = False  # text hidden after TEXT_HIDE_AFTER without a decision
-    decision: str | None = None  # alerts.DECISIONS key once an admin decided
-    name: str | None = None  # who decided
+    decided: bool = False  # an admin decided: the text is no longer shown
+    events: list[tuple[str, str, str]] = field(default_factory=list)  # (key, admin, "HH:MM")
 
 
 @dataclass(eq=False)
@@ -128,7 +129,6 @@ class Guard:
         self.clock = clock
         self.batch_wait = batch_wait
         self.report_ttl = REPORT_NOTE_TTL
-        self.text_ttl = float(alerts.TEXT_HIDE_AFTER)
         self.alert_info: dict[str, AlertInfo] = {}  # evidence id -> alert details
         self.copies: dict[str, list[AlertCopy]] = {}  # evidence id -> alert messages sent
         self.removed_notice = Cooldown(every=REMOVED_NOTE_EVERY)
@@ -322,15 +322,16 @@ class Guard:
 
     def _item(self, eid: str) -> alerts.BatchItem | None:
         """One flagged message as an alert shows it now: the text only while
-        no admin has decided and it is less than `text_ttl` old."""
+        no admin has decided (no time limit), and who did what so far."""
         meta, record, info = self.evidence.meta(eid), self.evidence.get(eid), self.alert_info.get(eid)
         if meta is None or record is None or info is None:
             return None
-        if meta.status in alerts.UNDECIDED and not info.hidden:
+        events = tuple(info.events)
+        if meta.status in alerts.UNDECIDED and not info.decided:
             return alerts.BatchItem(record["result"], info.link, meta.status, record["text"],
-                                    tuple(tuple(x) for x in record.get("highlights") or ()))
-        return alerts.BatchItem(record["result"], info.link, meta.status,
-                                decision=info.decision or "hidden", name=info.name)
+                                    tuple(tuple(x) for x in record.get("highlights") or ()),
+                                    events=events)
+        return alerts.BatchItem(record["result"], info.link, meta.status, events=events)
 
     def render(self, copy: AlertCopy):
         """(HTML text, keyboard) of an alert message, or None if its evidence
@@ -346,11 +347,12 @@ class Guard:
         (eid,), (it,) = copy.eids, items
         info = self.alert_info[eid]
         if it.body is None:
-            body = alerts.decided_text(it.result, title, it.decision, it.name, copy.lang)
+            body = alerts.decided_text(it.result, title, it.events, copy.lang)
         else:
             body = alerts.alert_text(it.result, title, it.link, copy.lang, body=it.body,
                                      spans=it.spans, reported=info.reported,
-                                     removed=it.status == AUTO_REMOVED, auto_problem=info.problem)
+                                     removed=it.status == AUTO_REMOVED, auto_problem=info.problem,
+                                     events=it.events)
         return body, alerts.alert_keyboard(eid, copy.lang, it.status)
 
     async def _send_copy(self, bot, copy: AlertCopy) -> None:
@@ -385,24 +387,20 @@ class Guard:
                 log.info("alert not edited: %s", type(e).__name__)
         return edited
 
-    def _decided(self, eid: str, decision: str, user) -> None:
+    def now_hm(self) -> str:
+        """The time now in Ethiopia, "14:52"."""
+        return datetime.fromtimestamp(self.clock(), EAT).strftime("%H:%M")
+
+    def record(self, eid: str, key: str, user, decided: bool = False) -> None:
+        """Note who did what and when in the alert (every admin's copy is
+        edited by on_action). A decision also takes the text out."""
         info = self.alert_info.get(eid)
         if info is not None:
-            info.decision, info.name = decision, display_name(user)
+            info.events.append((key, display_name(user), self.now_hm()))
+            info.decided = info.decided or decided
 
-    async def hide_old_texts(self, bot) -> int:
-        """Take the text out of alerts older than `text_ttl` that nobody has
-        decided on. Returns how many messages were hidden."""
-        now, hidden = self.clock(), 0
-        for eid, info in list(self.alert_info.items()):
-            if info.hidden or now - info.created < self.text_ttl:
-                continue
-            info.hidden = True
-            meta = self.evidence.meta(eid)
-            if meta is not None and meta.status in alerts.UNDECIDED:
-                hidden += 1
-                await self.refresh(bot, eid)
-        return hidden
+    def _decided(self, eid: str, key: str, user) -> None:
+        self.record(eid, key, user, decided=True)
 
     # ---------- buttons ----------
 
@@ -414,18 +412,19 @@ class Guard:
         return member.status in ADMIN_STATUSES
 
     async def on_action(self, bot, user, action: str, eid: str, lang: str) -> str:
-        """An alert button pressed by `user`. Returns the reply text. When the
-        review status changes (a decision), every admin's alert is edited so
-        the text disappears and only the decision remains."""
+        """An alert button pressed by `user`. Returns the reply text. Every
+        recorded action edits every admin's alert ("🗑 Removed by @admin ·
+        14:52"); a decision also takes the text out."""
         meta = self.evidence.meta(eid)
         if meta is None:
             return t("button.expired", lang)
         if not await self.is_admin(bot, meta.chat_id, user.id):
             return t("button.not_admin", lang)
-        before = meta.status
+        info = self.alert_info.get(eid)
+        before = (meta.status, len(info.events) if info else 0)
         reply = await self._act(bot, user, action, eid, meta, lang)
         after = self.evidence.meta(eid)
-        if after is not None and after.status != before:
+        if after is not None and (after.status, len(info.events) if info else 0) != before:
             await self.refresh(bot, eid)
         return reply
 
@@ -466,6 +465,7 @@ class Guard:
         if action == alerts.SUPPORT:
             record = self.evidence.get(eid)
             code = self.handoff.create(eid, handoff_item(record) if record else None)
+            self.record(eid, "support", user)  # not a decision: the text stays
             return t("button.support", lang, link=handoff_link(code))
         return t("button.expired", lang)
 
@@ -715,12 +715,7 @@ async def post_init(app: Application) -> None:
     async def sweep() -> None:
         while True:
             await asyncio.sleep(SWEEP_EVERY)
-            guard = app.bot_data[GUARD]
-            guard.sweep()
-            try:
-                await guard.hide_old_texts(app.bot)  # alert text out after 24 h
-            except TelegramError as e:
-                log.warning("hiding old alert texts failed: %s", type(e).__name__)
+            app.bot_data[GUARD].sweep()
 
     app.bot_data["sweeper"] = asyncio.create_task(sweep())
 

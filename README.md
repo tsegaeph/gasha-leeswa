@@ -78,12 +78,13 @@ Zebegna: add it to a group as an admin (with the Delete Messages right). It
 checks every text message and caption. Clear, serious cases (threat,
 blackmail, doxxing; severity high, confidence medium or high) are removed at
 once and each admin who has pressed Start on the bot gets a private alert with
-Restore / Keep removed / Send support. Unsure cases stay in the group and the
-alert has Remove / Keep / Send support. Alerts show the message text (trigger
-words in bold) with type, severity, confidence and explanation; as soon as
-one admin decides, every admin's copy is edited so the text disappears and
-only the decision remains ("🗑 Removed by @admin — Threat, high"). Without a
-decision the text disappears after 24 hours. Group commands: `/status`, `/report`
+Restore / Keep removed / Help the targeted woman. Unsure cases stay in the
+group and the alert has Remove / Keep / Help the targeted woman. Alerts show
+the message text (trigger words in bold) with type, severity, confidence and
+explanation until an admin decides (no time limit; a restart forgets it); as
+soon as one admin decides, every admin's copy is edited so the text
+disappears. Every action is recorded in every copy, with who and when
+("🗑 Removed by @admin · 14:52", Ethiopia time). Group commands: `/status`, `/report`
 (as a reply; deleted at once, confirmed privately), `/settings` (admins:
 alert level, auto-remove ON/OFF, neutral removal line), `/help`.
 

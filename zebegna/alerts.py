@@ -1,18 +1,18 @@
 """Private admin alerts: text and buttons (HTML, parse_mode="HTML").
 
 Buttons depend on the review status of the message:
-  pending (left in the group):      [🗑 Remove] [✅ Keep] [💜 Send support]
-  auto_removed (serious, removed):  [↩️ Restore] [✅ Keep removed] [💜 Send support]
-  kept:                             [🗑 Remove] [💜 Send support]
-  removed:                          [↩️ Restore] [💜 Send support]
-  restored:                         [💜 Send support]
+  pending (left in the group):      [🗑 Remove] [✅ Keep] [💜 Help the targeted woman]
+  auto_removed (serious, removed):  [↩️ Restore] [✅ Keep removed] [💜 Help the targeted woman]
+  kept:                             [🗑 Remove] [💜 Help the targeted woman]
+  removed:                          [↩️ Restore] [💜 Help the targeted woman]
+  restored:                         [💜 Help the targeted woman]
 
 While nobody has decided, an alert shows the message text (trigger words in
 bold), the GBV types, severity, confidence, the engine's explanation and a
-link (or that it was removed). As soon as an admin decides, every admin's
-copy is edited so the text disappears and only the decision remains
-("🗑 Removed by @admin — threat, high"); the text also disappears after
-TEXT_HIDE_AFTER seconds without a decision (zebegna.main.Guard).
+link (or that it was removed). There is no time limit: the text stays until
+an admin decides (or the bot restarts: everything is in memory). Then every
+admin's copy is edited so the text disappears. Every admin action is
+recorded in every copy: "🗑 Removed by @admin · 14:52" (Ethiopia time).
 """
 
 from __future__ import annotations
@@ -42,13 +42,12 @@ STATUS_ACTIONS = {
 UNDECIDED = (PENDING, AUTO_REMOVED)  # no admin decision yet: the text may be shown
 _BUTTON = {REMOVE: "remove", KEEP: "keep", SUPPORT: "support", RESTORE: "restore",
            KEEP_REMOVED: "keep_removed"}
-# Decisions shown in place of the text: content keys zebegna.decision.<key>.
-DECISIONS = ("removed", "kept", "kept_removed", "restored", "gone", "hidden")
+# Admin actions recorded in the alert: content keys zebegna.event.<key>.
+EVENTS = ("removed", "kept", "kept_removed", "restored", "gone", "support")
 TOGGLES = ("auto", "note")  # auto-remove serious cases; neutral line after a removal
 BATCH_MAX = 20  # items per batch message (3 buttons each, Telegram allows 100)
 TEXT_MAX_CHARS = 3000  # message text shown at most in one alert (Telegram allows 4096)
 BATCH_TEXT_CHARS = 2400  # shared by all the items of one batch message
-TEXT_HIDE_AFTER = 24 * 3600  # seconds: the text leaves the alert even without a decision
 
 
 def t(key: str, lang: str, **fmt) -> str:
@@ -103,9 +102,20 @@ def quote(body: str, spans, lang: str, limit: int = TEXT_MAX_CHARS) -> str:
     return f"<blockquote>{shown}</blockquote>"
 
 
+def event_lines(events, lang: str) -> list[str]:
+    """events: (key, admin name, "HH:MM") -> "🗑 Removed by @admin · 14:52" (HTML-escaped)."""
+    return [h(f"event.{key}", lang, name=name or "?", time=when) for key, name, when in events]
+
+
+def summary_line(result: dict, lang: str) -> str:
+    """"Threat · high" (HTML-escaped)."""
+    return h("summary", lang, types=type_names(result, lang),
+             severity=text(f"severity.{result['severity']}", lang))
+
+
 def alert_text(result: dict, group: str | None, link: str | None, lang: str, *,
                body: str | None = None, spans=(), reported: bool = False,
-               removed: bool = False, auto_problem: str | None = None) -> str:
+               removed: bool = False, auto_problem: str | None = None, events=()) -> str:
     """An undecided alert (HTML). `body`: the message text to show (trigger
     words in `spans` in bold). `removed`: Zebegna deleted the message
     automatically. `auto_problem`: a serious case it could not delete
@@ -133,23 +143,18 @@ def alert_text(result: dict, group: str | None, link: str | None, lang: str, *,
         h("alert.why", lang, explain=(result.get("explanation") or {}).get(lang, "")),
         link_line,
     ]
+    if events:
+        lines += ["", *event_lines(events, lang)]
     if body is not None:
         lines += ["", h("alert.privacy", lang)]
     return "\n".join(lines)
 
 
-def decision_line(result: dict, decision: str, name: str | None, lang: str) -> str:
-    """"🗑 Removed by @admin — threat, high" (HTML-escaped)."""
-    return h(f"decision.{decision}", lang, name=name or "?", types=type_names(result, lang),
-             severity=text(f"severity.{result['severity']}", lang))
-
-
-def decided_text(result: dict, group: str | None, decision: str, name: str | None,
-                 lang: str) -> str:
-    """An alert after a decision (or after TEXT_HIDE_AFTER): no text, only
-    the group and the decision."""
-    return "\n".join([h("alert.header", lang, group=group or "?"),
-                      decision_line(result, decision, name, lang)])
+def decided_text(result: dict, group: str | None, events, lang: str) -> str:
+    """An alert after a decision: no text, only the group, "Threat · high"
+    and who did what and when."""
+    return "\n".join([h("alert.header", lang, group=group or "?"), summary_line(result, lang),
+                      *event_lines(events, lang)])
 
 
 def callback(action: str, eid: str) -> str:
@@ -183,10 +188,9 @@ class BatchItem(NamedTuple):
     result: dict
     link: str | None
     status: str
-    body: str | None = None  # None: the text is hidden (decided, or after 24 h)
+    body: str | None = None  # None: the text is hidden (an admin decided)
     spans: tuple = ()
-    decision: str | None = None  # zebegna.decision.<key> when the text is hidden
-    name: str | None = None  # the admin who decided
+    events: tuple = ()  # (key, admin name, "HH:MM"): who did what and when
 
 
 def batch_text(items: list[BatchItem], group: str | None, lang: str) -> str:
@@ -195,7 +199,8 @@ def batch_text(items: list[BatchItem], group: str | None, lang: str) -> str:
     limit = max(80, BATCH_TEXT_CHARS // max(1, len(items)))
     for i, it in enumerate(items, 1):
         if it.body is None:
-            lines.append(f"{i}. " + decision_line(it.result, it.decision or "hidden", it.name, lang))
+            lines.append(f"{i}. " + "; ".join([summary_line(it.result, lang),
+                                               *event_lines(it.events, lang)]))
             continue
         removed = it.status == AUTO_REMOVED
         lines.append(h("batch.line", lang, i=i, types=type_names(it.result, lang),
@@ -206,6 +211,7 @@ def batch_text(items: list[BatchItem], group: str | None, lang: str) -> str:
         lines.append(quote(it.body, it.spans, lang, limit))
         if it.link and not removed:
             lines.append(h("batch.link", lang, link=it.link))
+        lines += ["   " + line for line in event_lines(it.events, lang)]
     if any(it.body is not None for it in items):
         lines += ["", h("alert.privacy", lang)]
     return "\n".join(lines)

@@ -394,12 +394,12 @@ zebegna:
 
     I read the messages in groups where I am an admin and look for threats, blackmail, shared phone numbers or addresses, stalking, sexual harassment and insults aimed at women (Amharic, Amharic in Latin letters, English).
 
-    Clear, serious cases (threats, blackmail, shared phone numbers or addresses) I remove from the group at once, post nothing about it in the group, and send a private alert to each admin who has pressed Start here: ↩️ Restore, ✅ Keep removed, 💜 Send support. Admins can turn this off with /settings.
-    When I am unsure, I leave the message and the alert asks the admins: 🗑 Remove, ✅ Keep, 💜 Send support.
+    Clear, serious cases (threats, blackmail, shared phone numbers or addresses) I remove from the group at once, post nothing about it in the group, and send a private alert to each admin who has pressed Start here: ↩️ Restore, ✅ Keep removed, 💜 Help the targeted woman. Admins can turn this off with /settings.
+    When I am unsure, I leave the message and the alert asks the admins: 🗑 Remove, ✅ Keep, 💜 Help the targeted woman.
 
     Admins: you have just pressed Start, so you will receive alerts. Every admin who wants alerts must press Start here once.
     Safe messages are not stored. Flagged messages are kept encrypted in memory for 7 days for evidence, then deleted.
-    Alerts show the flagged text (trigger words in bold) only until one admin decides, or for 24 hours; then it disappears from every admin's alert.
+    Alerts show the flagged text (trigger words in bold) until one admin decides; then it disappears from every admin's alert, which records who did what and when.
 
     Add me to a group as an admin with the Delete Messages right. /help for commands.
   start_group: "🛡 Zebegna is watching this group for online abuse against women. Admins: press Start on @Zebegna_guardBot in private to receive alerts. /help"
@@ -472,19 +472,20 @@ zebegna:
     no_link: "Message: no link (basic group); find it in the group."
     remove_button: 🗑 Remove
     keep_button: ✅ Keep
-    support_button: 💜 Send support
+    support_button: 💜 Help the targeted woman
     restore_button: ↩️ Restore
     keep_removed_button: ✅ Keep removed
     text: "💬 Message (trigger words in bold):"
     cut: "… (shortened)"
-    privacy: "🔒 The text disappears from this alert, for every admin, as soon as one admin decides, or after 24 hours."
-  decision:   # replaces the text in every admin's copy of the alert
-    removed: "🗑 Removed by {name} — {types}, {severity}"
-    kept: "✅ Kept by {name} — {types}, {severity}"
-    kept_removed: "✅ Kept removed by {name} — {types}, {severity}"
-    restored: "↩️ Restored by {name} — {types}, {severity}"
-    gone: "🗑 Already gone from the group (checked by {name}) — {types}, {severity}"
-    hidden: "🕒 Text hidden after 24 hours, no decision yet — {types}, {severity}"
+    privacy: "🔒 The text disappears from this alert, for every admin, as soon as one admin decides."
+  summary: "{types} · {severity}"   # shown once the text is gone (after a decision)
+  event:   # every admin action, recorded in every admin's copy of the alert ({time}: Ethiopia time)
+    removed: "🗑 Removed by {name} · {time}"
+    kept: "✅ Kept by {name} · {time}"
+    kept_removed: "✅ Kept removed by {name} · {time}"
+    restored: "↩️ Restored by {name} · {time}"
+    gone: "🗑 Already gone from the group (checked by {name}) · {time}"
+    support: "💜 Help link for the targeted woman made by {name} · {time}"
   batch:
     header: "⚠️ Zebegna — {n} more messages flagged in {group} within a minute:"
     line: "{i}. {types} · {severity} · {confidence}{possible}"

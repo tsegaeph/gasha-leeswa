@@ -25,7 +25,7 @@
 |---|---|---|
 | **Engine** `engine.classify(text, context)` | Detects gender-based online abuse in **Amharic (Ge'ez), Amharic in Latin letters, English**; returns GBV type, severity, confidence, explanation. Runs offline on CPU. | Both bots |
 | **Gasha** (Telegram bot @QIMEMBot, disguised as recipe bot "ቅመም · የቤት ምግብ") | Private support for the woman: she forwards abusive messages, gets a **summary only** (never the abuse repeated), safety guidance, an evidence PDF, and (with consent) a referral to a caseworker. /clear wipes everything. | The targeted woman or a trusted friend |
-| **Zebegna** (Telegram bot @Zebegna_guardBot, "ዘበኛ") | Group moderation: watches every message in a group where it is admin; **auto-removes clear serious abuse** and keeps encrypted evidence; uncertain cases stay and go to admin review; "Send support" link opens Gasha for the targeted woman. | Admins of university, media and community Telegram groups |
+| **Zebegna** (Telegram bot @Zebegna_guardBot, "ዘበኛ") | Group moderation: watches every message in a group where it is admin; **auto-removes clear serious abuse** and keeps encrypted evidence; uncertain cases stay and go to admin review; "Help the targeted woman" link opens Gasha for the targeted woman. | Admins of university, media and community Telegram groups |
 | **Caseworker dashboard** (built by partner team, Next.js + Express) | Receives consented, minimal referral requests; caseworker accepts and tracks status. | Partner organisation (e.g. EWLA) |
 | **Gesture mode** (optional, partner team, MediaPipe in a Telegram Mini App) | Answer the silent check-in with hand gestures as an accessibility option. Buttons stay the default. | Women who cannot type safely |
 
@@ -224,8 +224,8 @@ Multi-class TF-IDF char_wb 2–5 + LR on `team_messages.csv` (split=train, all s
 ## 9. Zebegna specification (@Zebegna_guardBot)
 
 1. Reads every text, caption and edit in groups where it is admin; `classify(context="zebegna")`; stores nothing for safe messages.
-2. **Auto-remove** if severity high AND confidence medium/high AND a rule fired: delete, keep encrypted evidence, private alert to admins with **[↩️ Restore] [✅ Keep removed] [💜 Send support]**. Restore re-posts as the bot: "↩️ Restored by the admins — message from @username:".
-3. **Unsure** (low confidence / possible concern / medium): message stays; alert with **[🗑 Remove] [✅ Keep] [💜 Send support]**.
+2. **Auto-remove** if severity high AND confidence medium/high AND a rule fired: delete, keep encrypted evidence, private alert to admins with **[↩️ Restore] [✅ Keep removed] [💜 Help the targeted woman]**. Restore re-posts as the bot: "↩️ Restored by the admins — message from @username:".
+3. **Unsure** (low confidence / possible concern / medium): message stays; alert with **[🗑 Remove] [✅ Keep] [💜 Help the targeted woman]**.
 4. Alerts go privately only to admins who pressed Start (Telegram limitation). If none reachable: one neutral group line per hour asking admins to press Start (no names, no quotes).
 5. Buttons check admin rights on every press. Missing Delete right / message > 48 h → alert explains, falls back to review.
 6. **/report** (reply to a message): command deleted instantly; reporter confirmed privately, or a neutral auto-deleting "Thanks, sent to the admins" — never reveals who reported.

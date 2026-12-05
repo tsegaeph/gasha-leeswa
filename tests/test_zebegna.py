@@ -164,7 +164,7 @@ def test_keyboard_and_callbacks():
     datas = [b.callback_data for b in kb.inline_keyboard[0]]
     assert datas == ["zb:rm:abc", "zb:keep:abc", "zb:sup:abc"]
     kb = alerts.alert_keyboard("abc", "en", AUTO_REMOVED)
-    assert [b.text for b in kb.inline_keyboard[0]] == ["↩️ Restore", "✅ Keep removed", "💜 Send support"]
+    assert [b.text for b in kb.inline_keyboard[0]] == ["↩️ Restore", "✅ Keep removed", "💜 Help the targeted woman"]
     datas += [b.callback_data for b in kb.inline_keyboard[0]]
     assert datas[3:] == ["zb:rs:abc", "zb:kr:abc", "zb:sup:abc"]
     assert all(len(d.encode()) <= 64 for d in datas)
@@ -502,7 +502,7 @@ def test_more_than_five_per_minute_are_batched():
 # ---------- buttons: admins only ----------
 
 def _flagged(g, bot, **kw):
-    """An unsure case: left in the group, Remove / Keep / Send support."""
+    """An unsure case: left in the group, Remove / Keep / Help the targeted woman."""
     run(g.flag(bot, msg(3, **kw), UNSURE))
     return g.evidence.find(GROUP, 3)
 

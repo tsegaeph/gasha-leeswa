@@ -1,6 +1,6 @@
 """One-time in-memory handoff codes Zebegna -> Gasha (7-day expiry).
 
-An admin presses "Send support" in a Zebegna alert; Zebegna creates a code that
+An admin presses "💜 Help the targeted woman" in a Zebegna alert; Zebegna creates a code that
 points to the evidence record of that message and gives the admin the link
 https://t.me/QIMEMBot?start=<code> to forward to the targeted woman. Gasha
 redeems the code with /start <code>. Codes are random, single use, expire

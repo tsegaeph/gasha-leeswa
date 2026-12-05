@@ -21,7 +21,7 @@
 Telegram group ──every message──► Zebegna bot ──classify(context="zebegna")──┐
                                     │ auto-remove serious / alert unsure      │
                                     │ encrypted evidence (memory, 7 days)     ▼
-                                    └─ "Send support" one-time link ──► Engine (offline, CPU)
+                                    └─ "Help the targeted woman" one-time link ──► Engine (offline, CPU)
                                                                           normalize → translit
 Woman / trusted friend ──forwards──► Gasha bot (recipe disguise) ──────►  → rules + exemptions
                                     │ summary only, guidance                → abuse model (TF-IDF)
@@ -45,7 +45,7 @@ Stack: Python 3.11 · python-telegram-bot 21 · scikit-learn · cryptography (Fe
 | M3 Gasha base | 89be8f1 | Disguise, secret word, intro, forward → summary only, guidance, /clear deletes all, commands from code |
 | M2d Subtle GBV | 0353112 | New type stalking_control; subtle harassment; indirect threats; negation; **context modes (Gasha sensitive / Zebegna cautious)**; timeouts + retry; 553-row dataset with `group` + `split` |
 | M2e Human fixes | 0fd6915 | image_threat, ወይ…ወይ either/or, location doxxing, "possible concern" for model-only flags; GBV-type transformer comparison recorded (TF-IDF wins) |
-| M4 Zebegna base | c8d9e66 | Group monitoring, private admin alerts, encrypted evidence, Send support codes, run_all, commands, rate limit |
+| M4 Zebegna base | c8d9e66 | Group monitoring, private admin alerts, encrypted evidence, Help the targeted woman codes, run_all, commands, rate limit |
 | M4b Auto-remove | 140f648 | Auto-remove clear serious cases, Restore / Keep removed, fallback without Delete right, private /report, /settings toggles |
 
 **Tests:** 523 passing at M4b.
@@ -112,9 +112,9 @@ git status && git log --oneline | head -15
 1. `.venv/bin/python -m run_all` (stop other copies first). `FERNET_KEY` set in `.env`.
 2. Admin A presses Start on @Zebegna_guardBot privately; member B does not.
 3. `/status` in group → Protection On, Delete right Yes, Auto-remove ON.
-4. B: `I will kill you tonight` → removed; A gets "🛡 Removed automatically" with ↩️ Restore / ✅ Keep removed / 💜 Send support. Try Restore.
+4. B: `I will kill you tonight` → removed; A gets "🛡 Removed automatically" with ↩️ Restore / ✅ Keep removed / 💜 Help the targeted woman. Try Restore.
 5. B: `Wey birrun laki wey photown lilkekew` → removed → Keep removed.
-6. B: `her number is 0911-000-123 call her` → removed → Send support gives a t.me/QIMEMBot link.
+6. B: `her number is 0911-000-123 call her` → removed → Help the targeted woman gives a t.me/QIMEMBot link.
 7. B: `you will regret this` → stays; "🔎 Possible concern, please review" with Remove / Keep.
 8. B: `hello everyone, the meeting is at 5` → nothing.
 9. B replies `/report` to a message → command vanishes; no names shown.
@@ -214,7 +214,7 @@ Open the repo link in a private browser window to confirm judges can see it (pub
 | 3 | The problem | Women receive ~78% of online hate in Ethiopia (CIR); Telegram is the most used social app and, with Facebook, where women face the most online violence; a Shega investigation found 12+ Telegram channels profiting from leaked intimate images |
 | 4 | Why existing tools fail | Facebook approved 12 Amharic ads calling for violence (Global Witness); Telegram has no dedicated policy on non-consensual intimate images (BBC) and abusive channels reopen within hours (AI Forensics); tools protect one person at a time and make her read the abuse again; only ~22.5% of women who face violence seek help (EDHS-based study) |
 | 5 | Our solution | Two doors, one engine: **Zebegna** guards groups; **Gasha** shields the woman; caseworker dashboard connects her to help |
-| 6 | Live demo / video | Hana story end to end (Zebegna removes → Send support → Gasha summary → PDF → consent → caseworker) |
+| 6 | Live demo / video | Hana story end to end (Zebegna removes → Help the targeted woman → Gasha summary → PDF → consent → caseworker) |
 | 7 | The AI | Rules that understand Amharic grammar + transliteration augmentation (0.318 → 0.775 on Latin-script Amharic) + small trained models; offline; context-aware (sensitive in private, careful in public); transformer tested and rejected on evidence |
 | 8 | Results (honest) | Table from section 4 + final human test; what we're still weak at |
 | 9 | Safety & privacy by design | Disguise, summary-only (zero-trauma), no storage, /clear, encryption, two consents, admin review, private reporting, minimal referral data, not E2E and we say so |
@@ -225,7 +225,7 @@ Open the repo link in a private browser window to confirm judges can see it (pub
 | 14 | Roadmap | Pilot (1 campus + EWLA) → data partnership & native-speaker review → Afaan Oromoo/Tigrinya + USSD + voice → transformer when real data grows → NCII image hashing |
 | 15 | The ask | Pilot partners, data partnership, mentorship; "Women shouldn't have to leave the internet to be safe." |
 
-**Demo video script (< 3 min):** 0:00 problem in one sentence → 0:15 Zebegna removes Hana's doxxing post, admin gets alert → 0:45 Send support link → 1:00 Gasha disguise + secret word → 1:20 forward messages → summary (no abuse shown) → 1:50 evidence PDF → 2:10 consent → caseworker dashboard receives case → 2:40 /clear → closing line.
+**Demo video script (< 3 min):** 0:00 problem in one sentence → 0:15 Zebegna removes Hana's doxxing post, admin gets alert → 0:45 Help the targeted woman link → 1:00 Gasha disguise + secret word → 1:20 forward messages → summary (no abuse shown) → 1:50 evidence PDF → 2:10 consent → caseworker dashboard receives case → 2:40 /clear → closing line.
 
 **Q&A preparation:**
 - *Is it end-to-end encrypted?* No — Telegram bot chats aren't; we minimise data: nothing stored, summary only, /clear, local AI, consent before anything leaves.
