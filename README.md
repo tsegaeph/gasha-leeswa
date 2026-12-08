@@ -2,13 +2,13 @@
 
 **Hidden help, evidence and a caseworker route for women abused on Telegram — in Amharic and English.**
 
-BRUH-Enat Hackathon 2026 · Track 03: Protecting Women Online · Team Gasha + Le'Eswa ([TEAM.md](TEAM.md))
+BRUH-Enat Hackathon 2026 · Track 03: Protecting Women Online
 
 ## Live demo
 
 | | |
 |---|---|
-| Caseworker dashboard | https://&lt;render-url&gt; (login given to judges privately) |
+| Caseworker dashboard | https://gasha-leeswa.onrender.com/login (login given to judges privately) |
 | Gasha (private support bot) | [@QIMEMBot](https://t.me/QIMEMBot) |
 | Zebegna (group moderation bot) | [@Zebegna_guardBot](https://t.me/Zebegna_guardBot) |
 
@@ -20,7 +20,7 @@ Ethiopian women on Telegram face threats, sextortion ("send money or I post your
 
 One offline engine powers three tools:
 
-- **Zebegna (ዘበኛ, "guard"): group moderation bot.** Added to a Telegram group as an admin, it checks every message. Any message that triggers an alert is **removed at once**, and only then are the admins alerted privately. They can ↩️ Restore it, ✅ Keep it removed or ⛔ Ban the sender (announced or silent). They can also send the targeted woman a one-time 💜 link that opens Gasha, or open 🚩 report guidance. Every admin's copy shows who did what and when. The message text disappears from every copy as soon as one admin decides.
+- **Zebegna (ዘበኛ, "guard"): group moderation bot.** Added to a Telegram group as an admin, it checks every message. Any message that triggers an alert is **removed at once**, and only then are the admins alerted privately. They can ↩️ Restore it, ✅ Keep it removed or ⛔ Ban the sender (announced or silent). Every admin's copy shows who did what and when. The message text disappears from every copy as soon as one admin decides.
 - **Gasha (ጋሻ, "shield"): private support bot.** It looks like a recipe bot ("Ye-Bet Migib"). A secret word opens the real menu. She forwards abusive messages and gets a short summary (the abuse is never repeated back to her), safety guidance for that type of abuse, an evidence PDF (only if she agrees), support contacts (EWLA 7711, police 991) and a silent check-in. She can also ask for a caseworker referral. `/clear` wipes the session.
 - **Caseworker dashboard:** a web app (FastAPI) for caseworkers at a partner organisation. It has a case queue (urgent cases first), a case page with the abuse summary, safe contact window, evidence PDF, status workflow and audit log, and "Message her through Gasha". The interface is in Amharic and English.
 - **Engine:** `engine.classify(text)` labels the abuse type (threat, blackmail, doxxing, stalking/control, sexual harassment, gendered insult) and severity, and explains why in Amharic and English. It works with rules and word lists first. A small trained model adds an optional extra signal. It runs on a CPU with no network.
